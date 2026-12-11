@@ -271,6 +271,7 @@ const NAV = [
   ['pica', 'Tindak Lanjut PICA', 'task_alt', ['ADMIN', 'LEAD', 'AUDITOR', 'AUDITEE', 'PJO']],
   ['laporan', 'Laporan Audit', 'description', ['ADMIN', 'LEAD', 'AUDITOR', 'PJO']],
   ['ringkasan', 'Ringkasan Audit', 'slideshow', ['ADMIN', 'LEAD', 'AUDITOR', 'PJO']],
+  ['lampiran', 'Lampiran Audit', 'attach_file', ['ADMIN', 'LEAD', 'AUDITOR', 'PJO']],
   ['master', 'Master Data SMKP', 'database', ['ADMIN', 'LEAD', 'AUDITOR', 'PJO']],
   ['users', 'Manajemen Pengguna', 'manage_accounts', ['ADMIN']]
 ];
@@ -279,7 +280,7 @@ function renderNav() {
     '<a data-pg="' + n[0] + '" tabindex="0" role="link"><span class="ms">' + n[2] + '</span><span class="truncate">' + n[1] + '</span>' + (n[0] === 'pica' ? picaBadge() : '') + '</a>').join('');
 }
 function picaBadge() { const n = overduePica().length; return n ? '<span class="badge">' + n + '</span>' : ''; }
-const REND = { dashboard: () => rDashboard(), jadwal: () => rJadwal(), checklist: () => rChecklist(), temuan: () => rTemuan(), pica: () => rPica(), laporan: () => rLaporan(), ringkasan: () => rRingkasan(), master: () => rMaster(), users: () => rUsers() };
+const REND = { dashboard: () => rDashboard(), jadwal: () => rJadwal(), checklist: () => rChecklist(), temuan: () => rTemuan(), pica: () => rPica(), laporan: () => rLaporan(), ringkasan: () => rRingkasan(), lampiran: () => rLampiran(), master: () => rMaster(), users: () => rUsers() };
 
 /** Pindah halaman: tanpa server, tanpa reload. Render hanya bila data berubah (dirty). */
 function go(pg) {
