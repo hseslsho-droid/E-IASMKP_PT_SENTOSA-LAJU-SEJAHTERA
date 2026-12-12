@@ -337,3 +337,15 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 :root[data-theme="dark"] #page-dashboard .card.kpi{background:#6E0C1C}
 .ph h1{color:var(--primary)}
 #page-dashboard .kpi .sub{background:transparent;border:0;border-radius:0;margin-bottom:0;overflow:visible}
+
+/* ---- Dikte suara (v2.5.7) ---- */
+.dk-pad{padding-right:42px!important}
+.dk-btn{position:absolute;z-index:3;width:30px;height:30px;border-radius:50%;border:0;background:var(--soft-2);color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:.8;transition:background .15s,color .15s,opacity .15s}
+.dk-btn .ms{font-size:19px}
+.dk-btn:hover,.dk-pad:focus + .dk-btn{opacity:1;background:var(--info-bg);color:var(--blue)}
+.dk-btn.on{opacity:1;background:var(--blue);color:#fff;animation:dkPulse 1.3s infinite}
+@keyframes dkPulse{0%{box-shadow:0 0 0 0 rgba(143,29,37,.5)}70%{box-shadow:0 0 0 9px rgba(143,29,37,0)}100%{box-shadow:0 0 0 0 rgba(143,29,37,0)}}
+.dk-bar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;background:#111827;color:#fff;border-radius:999px;padding:8px 16px;font-size:12px;display:flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw}
+.dk-bar[hidden]{display:none}
+.dk-bar i{width:9px;height:9px;border-radius:50%;background:#EF4444;animation:dkPulse 1.3s infinite;flex:none}
+@media (prefers-reduced-motion:reduce){.dk-btn.on,.dk-bar i{animation:none}}
