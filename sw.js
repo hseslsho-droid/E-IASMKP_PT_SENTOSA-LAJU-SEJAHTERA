@@ -1,5 +1,5 @@
 /* Service Worker E-IASMKP. Aturan: permintaan ke Apps Script TIDAK PERNAH di-cache. */
-const VER = 'iasmkp-t2.5.7';
+const VER = 'iasmkp-t2.5.8';
 const OPSI = ['./js/vendor/pptxgen.bundle.js', './js/vendor/docx.iife.js', './tpl/Lampiran_I_Formulir_Kriteria_SMKP.xlsx', './js/formulir.js', './js/vendor/jszip.min.js', './tpl/Formulir_Kriteria_SMKP.xlsx']; // untuk unduh formulir offline; kegagalan tidak membatalkan instalasi
 const SHELL = ['./', './index.html', './css/style.css', './js/config.js', './js/app.js', './js/ringkasan.js', './js/lampiran.js', './js/dikte.js', './logo.png', './logo-full.png', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 

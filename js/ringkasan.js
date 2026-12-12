@@ -29,7 +29,7 @@ function rkGroups(aid, kat) {
 }
 function rkData(a) {
   const sk = hitungSkor(a.ID), sp = persenSub(a.ID), tm = S.d.temuan.filter(t => t.AuditID === a.ID);
-  const ofi = tm.filter(t => t.Kategori === 'OFI'), praktik = S.d.praktik.filter(x => x.AuditID === a.ID);
+  const ofi = tm.filter(t => t.Kategori === 'OFI'), praktik = S.d.praktik.filter(x => x.AuditID === a.ID).concat(typeof ksPraktik === 'function' ? ksPraktik(a.ID) : []);
   const g = { Kritikal: rkGroups(a.ID, 'Kritikal'), Mayor: rkGroups(a.ID, 'Mayor'), Minor: rkGroups(a.ID, 'Minor') };
   const minorRows = tm.filter(t => t.Kategori === 'Minor').length;
   const perhatian = Object.keys(sp).filter(s => sp[s].terisi > 0 && sp[s].mx > 0).sort((x, y) => (sp[x].persen - sp[y].persen) || (sp[y].mx - sp[x].mx) || rkCmp(x, y)).slice(0, 5).map(s => ({ sub: s, persen: sp[s].persen }));
@@ -190,7 +190,7 @@ async function rkBuild(a, o) {
       const s = slide('Praktik baik & peluang perbaikan (OFI)', 'Bagian ' + (i / RK.PB + 1) + ' dari ' + n + ' · ' + d.praktik.length + ' praktik baik, ' + d.ofi.length + ' OFI');
       d.pb.slice(i, i + RK.PB).forEach((it, j) => { const x = 0.6 + (j % 2) * 6.16, y = 1.6 + Math.floor(j / 2) * 2.7, kat = it.t === 'Praktik' ? 'Praktik' : 'OFI', cc = C.KAT[kat], kd = it.x.Kode || '';
         rect(s, x, y, 5.97, 2.5, C.TINT, { round: true }); s.addShape(pres.ShapeType.roundRect, { x: x + 0.25, y: y + 0.2, w: 1.7, h: 0.34, rectRadius: 0.08, fill: { color: cc[1] }, line: { color: cc[1], width: 0 } }); txt(s, it.t === 'Praktik' ? 'Praktik baik' : 'OFI', x + 0.25, y + 0.2, 1.7, 0.34, { fontSize: 12, bold: true, color: cc[0], align: 'center', valign: 'middle' });
-        txt(s, kd ? 'Sub-elemen ' + subOf(kd) : '', x + 2.1, y + 0.2, 3.6, 0.34, { fontSize: 13, bold: true, color: C.DEEP, valign: 'middle' });
+        txt(s, (it.x.ks ? it.x.ks + ' · ' : '') + (kd ? 'Sub-elemen ' + subOf(kd) : ''), x + 2.1, y + 0.2, 3.6, 0.34, { fontSize: 13, bold: true, color: C.DEEP, valign: 'middle' });
         txt(s, rkCut(it.x.Uraian, 230), x + 0.25, y + 0.7, 5.5, 1.35, { fontSize: 14, color: C.TXT });
         const lk = it.x.Lokasi ? 'Lokasi: ' + rkCut(nLok(it.x.Lokasi), 40) : (rkSubNama(subOf(kd)) ? rkCut(rkSubNama(subOf(kd)), 60) : ''); if (lk) txt(s, lk, x + 0.25, y + 2.1, 5.5, 0.28, { fontSize: 11, color: C.GRAY }); });
     }

@@ -44,16 +44,33 @@ function lpRingkas(s) {
   const j = c.lastIndexOf(' '); return (j > 150 ? c.slice(0, j) : c.slice(0, 237)) + '…';
 }
 /** Lampiran VI: butir (sub / sub-sub elemen) yang nilai auditnya = nilai maksimum. */
-function lpSesuai(a) {
-  const nl = nilaiOf(a.ID), el = elMap(), kr = krMap(), out = []; let dinilai = 0;
+/** Temuan Kesesuaian (otomatis): butir bernilai penuh yang punya catatan; catatan menjadi uraiannya. Nomor KS-001, KS-002, … menurut urutan kode butir. Tidak memakai PICA/tenggat dan tidak ikut rekap Kritikal/Mayor/Minor. */
+function ksList(aid) {
+  const nl = nilaiOf(aid), out = [];
   unitKr().forEach(k => {
-    if (isNA(a.ID, k.Kode)) return; const v = nl[k.Kode]; if (!v || v.n === '' || v.n === null || v.n === undefined) return;
-    dinilai++; const n = Number(v.n); if (!(k.NilaiMaks > 0) || n < k.NilaiMaks) return;
-    const root = rootOf(k.Kode), sub = subOf(k.Kode);
-    out.push({ k, nilai: n, cat: String(v.c || '').trim(), elemen: 'Elemen ' + root + (el[root] ? ' ' + el[root].Nama : ''), sublabel: (k.Level === 'subsub' ? 'Sub Sub Elemen ' : 'Sub Elemen ') + k.Kode + ' ' + k.Nama, induk: kr[sub] ? kr[sub].Nama : '' });
+    if (isNA(aid, k.Kode)) return; const v = nl[k.Kode], mx = Number(k.NilaiMaks);
+    if (!v || v.n === '' || v.n === null || v.n === undefined || !(mx > 0) || Number(v.n) < mx) return;
+    const cat = String(v.c || '').trim(); out.push({ k, kode: k.Kode, sub: subOf(k.Kode), nilai: Number(v.n), uraian: cat, ada: !!cat });
   });
-  out.sort((x, y) => lpCmp(x.k.Kode, y.k.Kode));
-  return { items: out, dinilai };
+  out.sort((x, y) => lpCmp(x.kode, y.kode)); let n = 0; out.forEach(x => { if (x.ada) x.no = 'KS-' + String(++n).padStart(3, '0'); });
+  return out;
+}
+const ksTemuan = aid => ksList(aid).filter(x => x.ada);
+/** Bentuk yang sama dengan baris Praktik_Baik, supaya langsung masuk ke Praktik baik (5.1.1), Ringkasan, dan laporan. */
+const ksPraktik = aid => ksTemuan(aid).map(x => ({ ID: 'KS|' + aid + '|' + x.kode, AuditID: aid, Kode: x.kode, Uraian: x.uraian, Lokasi: '', ks: x.no, auto: true }));
+/** Panel ringkas di halaman Temuan. */
+function ksPanel(a) {
+  const all = ksList(a.ID), ada = all.filter(x => x.ada), tanpa = all.filter(x => !x.ada);
+  if (!all.length) return '';
+  const kr = krMap();
+  return '<details class="card mt16" style="margin-top:12px"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="chip ok"><span class="ms sm">verified</span>Kesesuaian</span><b>' + ada.length + ' temuan kesesuaian (KS)</b><span class="muted sm">otomatis dari butir bernilai penuh yang punya catatan · tanpa PICA dan tenggat · masuk Praktik baik dan Lampiran VI</span></summary>' +
+    '<div class="rowlist" style="margin-top:10px">' + (ada.length ? ada.map(x => '<div class="card flat" style="background:var(--soft)"><div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="chip ok">' + esc(x.no) + '</span><span class="chip info">' + (x.k.Level === 'subsub' ? 'Sub-sub elemen ' : 'Sub-elemen ') + esc(x.kode) + '</span><span class="muted sm">' + esc(x.k.Nama) + '</span></div><div class="sm" style="margin-top:6px">' + esc(x.uraian) + '</div></div>').join('') : '<div class="muted sm">Belum ada butir bernilai penuh yang memiliki catatan.</div>') + '</div>' +
+    (tanpa.length ? '<div class="banner mt8" style="margin-top:10px"><span class="ms">edit_note</span><div><b>' + tanpa.length + ' butir bernilai penuh belum punya catatan</b><span class="sm">Tambahkan catatan di Checklist agar otomatis menjadi temuan kesesuaian: ' + tanpa.slice(0, 12).map(x => esc(x.kode)).join(', ') + (tanpa.length > 12 ? ' …' : '') + '.</span></div></div>' : '') + '</details>';
+}
+function lpSesuai(a) {
+  const el = elMap(), kr = krMap(), nl = nilaiOf(a.ID); let dinilai = 0; unitKr().forEach(k => { if (isNA(a.ID, k.Kode)) return; const v = nl[k.Kode]; if (v && v.n !== '' && v.n !== null && v.n !== undefined) dinilai++; });
+  const all = ksList(a.ID), items = all.filter(x => x.ada).map(x => { const root = rootOf(x.kode), kk = x.k; return { no: x.no, k: kk, nilai: x.nilai, cat: x.uraian, elemen: 'Elemen ' + root + (el[root] ? ' ' + el[root].Nama : ''), sublabel: (kk.Level === 'subsub' ? 'Sub Sub Elemen ' : 'Sub Elemen ') + kk.Kode + ' ' + kk.Nama, induk: kr[x.sub] ? kr[x.sub].Nama : '' }; });
+  return { items, dinilai, penuh: all.length, tanpa: all.filter(x => !x.ada).length };
 }
 /** Lampiran VII dan VIII: satu nomor NC untuk tiap sub elemen pada tiap kategori (sama seperti pengelompokan di laporan dan ringkasan). */
 function lpNC(a) {
@@ -86,7 +103,7 @@ function rLampiran() {
   if (sem) h += '<div class="banner" style="margin-bottom:12px"><span class="ms">info</span><div><b>Audit belum disetujui</b><span class="sm">Setiap lampiran akan diberi tanda “DATA SEMENTARA” di bagian atas dokumen.</span></div></div>';
   const chip = (cls, t) => '<span class="chip ' + cls + '">' + t + '</span> ';
   const info = {
-    vi: chip('ok', st.s.items.length + ' sub elemen sesuai') + chip('info', st.s.dinilai + ' butir dinilai'),
+    vi: chip('ok', st.s.items.length + ' temuan kesesuaian (KS)') + (st.s.tanpa ? chip('maj', st.s.tanpa + ' butir penuh belum ada catatan') : '') + chip('info', st.s.dinilai + ' butir dinilai'),
     vii: chip('info', st.nc.length + ' ketidaksesuaian') + chip('crit', 'Kritikal ' + st.c.Kritikal) + chip('maj', 'Mayor ' + st.c.Mayor) + chip('min', 'Minor ' + st.c.Minor) + chip('ok', '≈ ' + st.hal + ' halaman'),
     viii: chip('info', st.nc.length + ' baris rekap')
   };
@@ -184,12 +201,12 @@ const lpHead = (k, a, first, W, judul2) => [].concat(k.sem(a), judul2.map((t, i)
 function lpDocVI(k, a) {
   const W = 9360, d = k.d, s = lpSesuai(a), co = lpCo(); const ch = lpHead(k, a, true, W, ['FORMULIR KESESUAIAN AUDIT', 'PENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN']);
   ch.push(k.gap(160), k.para('Uraian Kesesuaian', { run: { bold: true } }), k.gap(60));
-  if (!s.items.length) ch.push(k.para('Belum ada sub elemen yang nilai auditnya sama dengan nilai maksimum.', { run: { italics: true, color: '666666' } }));
+  if (!s.items.length) ch.push(k.para('Belum ada temuan kesesuaian: butir yang bernilai penuh dan memiliki catatan akan otomatis masuk ke lampiran ini.', { run: { italics: true, color: '666666' } }));
   s.items.forEach(x => {
-    const ket = x.cat ? k.paras(x.cat) : [k.para(co + ' telah memenuhi seluruh persyaratan ' + x.k.Nama + ' sesuai ketentuan SMKP.')];
-    ket.push(k.para('Nilai audit ' + x.nilai + ' dari nilai maksimum ' + x.k.NilaiMaks + '.', { run: { italics: true, size: 16, color: '666666' } }));
+    const ket = k.paras(x.cat); ket.push(k.para('Nilai audit ' + x.nilai + ' dari nilai maksimum ' + x.k.NilaiMaks + '.', { run: { italics: true, size: 16, color: '666666' } }));
     const kp = { p: { keepNext: true } };
     ch.push(k.tbl([1900, W - 1900], [
+      k.row([k.cell([k.para('Nomor', kp)], 1900), k.cell([k.para(x.no, Object.assign({ run: { bold: true } }, kp))], W - 1900)], { cantSplit: true }),
       k.row([k.cell([k.para('Elemen', kp)], 1900), k.cell([k.para(x.elemen, kp)], W - 1900)], { cantSplit: true }),
       k.row([k.cell([k.para('Sub Elemen', kp)], 1900), k.cell([k.para(x.sublabel, kp)], W - 1900)], { cantSplit: true }),
       k.row([k.cell([k.para('Keterangan')], 1900), k.cell(ket, W - 1900)], { cantSplit: true })]), k.gap(160));
