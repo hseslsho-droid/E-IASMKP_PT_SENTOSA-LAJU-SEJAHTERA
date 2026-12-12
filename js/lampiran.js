@@ -7,8 +7,11 @@
    ===================================================================== */
 'use strict';
 const LP = { F: 'Arial', SZ: 20, KODE: { Kritikal: 'KRT', Mayor: 'MYR', Minor: 'MNR' } };
+const LP_XL = {"I.1":"K9","I.2":"K10","I.3":"K11","I.4":"K12","I.5":"K13","II.1":"K16","II.2.1":"L18","II.2.2":"L19","II.2.3":"L20","II.2.4":"L21","II.2.5":"L22","II.3":"K23","II.4":"K24","II.5":"K25","III.1":"K28","III.2.1":"L30","III.2.2":"L31","III.2.3":"L32","III.3":"K33","III.4":"K34","III.5":"K35","III.6":"K36","III.7":"K37","III.8":"K38","III.9":"K39","III.10.1":"L41","III.10.2":"L42","III.11":"K43","III.12.1":"L45","III.12.2":"L46","III.12.3":"L47","III.12.4":"L48","III.12.5":"L49","III.13":"K50","IV.1.1":"L54","IV.1.2":"L55","IV.1.3":"L56","IV.2.1":"L58","IV.2.2":"L59","IV.2.3":"L60","IV.2.4":"L61","IV.2.5":"L62","IV.2.6":"L63","IV.2.7":"L64","IV.2.8":"L65","IV.2.9":"L66","IV.2.10":"L67","IV.3.1":"L69","IV.3.2":"L70","IV.3.3":"L71","IV.3.4":"L72","IV.3.5":"L73","IV.3.6":"L74","IV.3.7":"L75","IV.3.8":"L76","IV.3.9":"L77","IV.3.10":"L78","IV.4.1":"L80","IV.4.2":"L81","IV.4.3":"L82","IV.4.4":"L83","IV.4.5":"L84","IV.5.1":"L86","IV.5.2":"L87","IV.5.3":"L88","IV.5.4":"L89","IV.6.1":"L91","IV.6.2":"L92","IV.7":"K93","IV.8.1":"L95","IV.8.2":"L96","IV.8.3":"L97","IV.9":"K98","IV.10":"K99","IV.11":"K100","V.1.1":"L104","V.1.2":"L105","V.1.3":"L106","V.1.4":"L107","V.1.5":"L108","V.2":"K109","V.3":"K110","V.4":"K111","V.5.1":"L113","V.5.2":"L114","V.5.3":"L115","V.5.4":"L116","V.5.5":"L117","V.6":"K118","V.7":"K119","VI.1":"K122","VI.2":"K123","VI.3":"K124","VI.4":"K125","VII.1":"K128","VII.2":"K129","VII.3":"K130","VII.4":"K131","VII.5":"K132","VII.6":"K133"};
+const LP_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const LP_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const LP_DEF = [
+  { id: 'i', no: 'I', ext: 'xlsx', judul: 'Formulir Kriteria Audit SMKP Minerba', ket: 'Nilai audit setiap butir kriteria, skor per elemen, grafik radar (GAP Analysis), dan daftar tindak lanjut (PICA) dalam satu berkas Excel berumus.', slug: 'Formulir_Kriteria_SMKP' },
   { id: 'vi', no: 'VI', judul: 'Formulir Kesesuaian Audit', ket: 'Sub elemen yang nilai auditnya sama dengan nilai maksimum, lengkap dengan uraian kesesuaiannya.', slug: 'Formulir_Kesesuaian' },
   { id: 'vii', no: 'VII', judul: 'Formulir Ketidaksesuaian dan Tindak Lanjut', ket: 'Satu formulir dua halaman per ketidaksesuaian: uraian temuan, tindak lanjut auditee, dan verifikasi auditor.', slug: 'Formulir_Ketidaksesuaian_dan_Tindak_Lanjut' },
   { id: 'viii', no: 'VIII', judul: 'Formulir Rekapitulasi Ketidaksesuaian', ket: 'Tabel rekap seluruh ketidaksesuaian beserta kategori dan batas waktu perbaikan.', slug: 'Formulir_Rekapitulasi_Ketidaksesuaian' }
@@ -87,14 +90,15 @@ function rLampiran() {
     vii: chip('info', st.nc.length + ' ketidaksesuaian') + chip('crit', 'Kritikal ' + st.c.Kritikal) + chip('maj', 'Mayor ' + st.c.Mayor) + chip('min', 'Minor ' + st.c.Minor) + chip('ok', '≈ ' + st.hal + ' halaman'),
     viii: chip('info', st.nc.length + ' baris rekap')
   };
-  h += '<div class="muted sm" style="margin-bottom:10px">Isi lampiran diambil otomatis dari hasil audit di aplikasi dan diunduh sebagai berkas Word yang mengikuti format formulir resmi.</div><div class="grid g3">';
+  const sk = hitungSkor(a.ID); info.i = chip('ok', 'Pencapaian ' + Number(sk.total).toFixed(1).replace('.', ',') + '%') + chip('info', sk.terisi + ' dari ' + sk.butir + ' butir dinilai');
+  h += '<div class="muted sm" style="margin-bottom:10px">Isi lampiran diambil otomatis dari hasil audit di aplikasi dan diunduh sebagai berkas Excel (Lampiran I) atau Word (Lampiran VI–VIII) yang mengikuti format formulir resmi.</div><div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">';
   LP_DEF.forEach(d => {
-    const kosong = (d.id === 'vi' ? !st.s.items.length : !st.nc.length);
+    const kosong = (d.id === 'i' ? false : d.id === 'vi' ? !st.s.items.length : !st.nc.length);
     h += '<div class="card"><div class="sec-t">Lampiran ' + d.no + '</div><div class="b" style="font-size:15px;margin-bottom:4px">' + esc(d.judul) + '</div><div class="muted sm" style="margin-bottom:10px">' + esc(d.ket) + '</div>' +
       '<div class="flex wrap" style="gap:6px;margin-bottom:12px">' + info[d.id] + '</div>' +
-      '<button class="btn primary" data-lp="' + d.id + '"><span class="ms">download</span>Unduh Word</button>' + (kosong ? '<div class="muted sm" style="margin-top:8px">Belum ada data; dokumen akan berisi keterangan kosong.</div>' : '') + '</div>';
+      '<button class="btn primary" data-lp="' + d.id + '"><span class="ms">download</span>' + (d.ext === 'xlsx' ? 'Unduh Excel' : 'Unduh Word') + '</button>' + (kosong ? '<div class="muted sm" style="margin-top:8px">Belum ada data; dokumen akan berisi keterangan kosong.</div>' : '') + '</div>';
   });
-  h += '</div><div class="card" style="margin-top:12px"><div class="flex wrap" style="justify-content:space-between;gap:10px;align-items:center"><div><div class="b">Unduh semua lampiran</div><div class="muted sm">Lampiran VI, VII, dan VIII dalam satu berkas ZIP.</div></div><button class="btn ghost" id="lpAll"><span class="ms">folder_zip</span>Unduh semua (ZIP)</button></div>' +
+  h += '</div><div class="card" style="margin-top:12px"><div class="flex wrap" style="justify-content:space-between;gap:10px;align-items:center"><div><div class="b">Unduh semua lampiran</div><div class="muted sm">Lampiran I, VI, VII, dan VIII dalam satu berkas ZIP.</div></div><button class="btn ghost" id="lpAll"><span class="ms">folder_zip</span>Unduh semua (ZIP)</button></div>' +
     '<div class="muted sm" style="margin-top:10px">Catatan: satu nomor NC (NC-KRT, NC-MYR, NC-MNR) diberikan untuk tiap sub elemen pada setiap kategori, menurut urutan sub elemen, sama seperti pengelompokan di laporan. Temuan yang belum ditetapkan kategorinya dan OFI tidak ikut dimuat.</div></div>';
   el.innerHTML = h;
   $$('button[data-lp]', el).forEach(b => b.onclick = () => lpUnduh(b, [b.dataset.lp]));
@@ -103,14 +107,14 @@ function rLampiran() {
 async function lpUnduh(btn, ids, zip) {
   const a = curAudit(); if (!a) return; const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin" style="width:16px;height:16px;border-width:2px"></span>Menyusun…';
   try {
-    if (!window.docx) await loadScript('./js/vendor/docx.iife.js');
+    if (ids.some(x => x !== 'i') && !window.docx) await loadScript('./js/vendor/docx.iife.js');
     const slug = String(a.Nama).replace(/[^\w]+/g, '_').replace(/^_|_$/g, '').slice(0, 40), tgl = todayIso(), files = [];
-    for (const id of ids) { const d = LP_DEF.find(x => x.id === id); files.push({ name: 'Lampiran_' + d.no + '_' + d.slug + '_' + slug + '_' + tgl + '.docx', blob: await lpBuat(id, a) }); }
+    for (const id of ids) { const d = LP_DEF.find(x => x.id === id); files.push({ name: 'Lampiran_' + d.no + '_' + d.slug + '_' + slug + '_' + tgl + '.' + (d.ext || 'docx'), blob: await lpBuat(id, a) }); }
     if (zip) {
       if (!window.JSZip) await loadScript('./js/vendor/jszip.min.js');
-      const z = new window.JSZip(); files.forEach(f => z.file(f.name, f.blob)); const zb = await z.generateAsync({ type: 'blob' }), nm = 'Lampiran_VI-VIII_' + slug + '_' + tgl + '.zip';
+      const z = new window.JSZip(); files.forEach(f => z.file(f.name, f.blob)); const zb = await z.generateAsync({ type: 'blob' }), nm = 'Lampiran_I_VI-VIII_' + slug + '_' + tgl + '.zip';
       lpSimpan(zb, nm); toast('ZIP dibuat: ' + nm, 'ok', 5000);
-    } else { lpSimpan(files[0].blob, files[0].name); toast('Word dibuat: ' + files[0].name, 'ok', 5000); }
+    } else { lpSimpan(files[0].blob, files[0].name); toast((files[0].name.endsWith('.xlsx') ? 'Excel' : 'Word') + ' dibuat: ' + files[0].name, 'ok', 5000); }
   } catch (e) { console.error(e); toast('Gagal membuat lampiran: ' + e.message, 'err', 7000); }
   btn.disabled = false; btn.innerHTML = old;
 }
@@ -170,6 +174,7 @@ function lpKit() {
   return k;
 }
 async function lpBuat(id, a) {
+  if (id === 'i') return lpBuatXlsx(a);
   const k = lpKit(), blob = d => window.docx.Packer.toBlob(d);
   if (id === 'vi') return blob(lpDocVI(k, a)); if (id === 'vii') return blob(lpDocVII(k, a)); return blob(lpDocVIII(k, a));
 }
@@ -255,4 +260,74 @@ function lpDocVIII(k, a) {
   ch.push(k.gap(160), k.tbl(kol, rows), k.gap(200), k.fields([['Jumlah Temuan Kritikal', String(c.Kritikal)], ['Jumlah Temuan Mayor', String(c.Mayor)], ['Jumlah Temuan Minor', String(c.Minor)]], 4200), k.gap(200),
     k.sign([['Lead Auditor', ld ? [ld] : [], [lpTglS(a.TglPenutupan || a.TglSelesai)].filter(Boolean)]], 9360));
   return k.dok(ch, { judul: 'Lampiran VIII — Formulir Rekapitulasi Ketidaksesuaian', footer: 'Lampiran VIII', land: true });
+}
+
+/* ------------------------------ Lampiran I: Excel (templat resmi diisi di browser) ------------------------------ */
+const LP_XNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const lpSerial = iso => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(1899, 11, 30)) / 86400000) : null; };
+async function lpBuatXlsx(a) {
+  if (!window.JSZip) await loadScript('./js/vendor/jszip.min.js');
+  const resp = await fetch('./tpl/Lampiran_I_Formulir_Kriteria_SMKP.xlsx'); if (!resp.ok) throw new Error('Templat Lampiran I tidak ditemukan di server.');
+  const z = await window.JSZip.loadAsync(await resp.arrayBuffer()), dp = new DOMParser(), xs = new XMLSerializer();
+  const load = async p => dp.parseFromString(await z.file(p).async('string'), 'application/xml');
+  const save = (p, doc) => z.file(p, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + xs.serializeToString(doc.documentElement));
+  const el = (doc, n) => doc.createElementNS(LP_XNS, n);
+  const clear = c => { while (c.firstChild) c.removeChild(c.firstChild); c.removeAttribute('t'); };
+  const putNum = (doc, c, v) => { clear(c); const e = el(doc, 'v'); e.textContent = String(v); c.appendChild(e); };
+  const putStr = (doc, c, v) => { clear(c); c.setAttribute('t', 'inlineStr'); const is = el(doc, 'is'), t = el(doc, 't'); t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve'); t.textContent = String(v); is.appendChild(t); c.appendChild(is); };
+  const stripCache = doc => Array.from(doc.getElementsByTagName('c')).forEach(c => { if (c.getElementsByTagName('f').length) { Array.from(c.getElementsByTagName('v')).forEach(v => c.removeChild(v)); c.removeAttribute('t'); } });
+  const index = doc => { const m = {}; Array.from(doc.getElementsByTagName('c')).forEach(c => { m[c.getAttribute('r')] = c; }); return m; };
+
+  /* gaya baru untuk baris identitas audit (huruf miring abu-abu) */
+  const st = await load('xl/styles.xml'), fonts = st.getElementsByTagName('fonts')[0], xfs = st.getElementsByTagName('cellXfs')[0];
+  const f = el(st, 'font'); ['i', 'sz', 'color', 'name', 'family'].forEach(n => { const e = el(st, n); if (n === 'sz') e.setAttribute('val', '10'); if (n === 'color') e.setAttribute('rgb', 'FF404040'); if (n === 'name') e.setAttribute('val', 'Arial'); if (n === 'family') e.setAttribute('val', '2'); f.appendChild(e); });
+  fonts.appendChild(f); fonts.setAttribute('count', fonts.getElementsByTagName('font').length);
+  const xf = el(st, 'xf'); xf.setAttribute('numFmtId', '0'); xf.setAttribute('fontId', String(fonts.getElementsByTagName('font').length - 1)); xf.setAttribute('fillId', '0'); xf.setAttribute('borderId', '0'); xf.setAttribute('xfId', '0'); xf.setAttribute('applyFont', '1'); xf.setAttribute('applyAlignment', '1');
+  const al = el(st, 'alignment'); al.setAttribute('horizontal', 'left'); al.setAttribute('vertical', 'center'); xf.appendChild(al); xfs.appendChild(xf);
+  const sMeta = xfs.getElementsByTagName('xf').length - 1; xfs.setAttribute('count', sMeta + 1); save('xl/styles.xml', st);
+
+  /* ---- CHECKLIST: nilai audit per butir (K = sub elemen, L = sub sub elemen) ---- */
+  const d1 = await load('xl/worksheets/sheet1.xml'), c1 = index(d1), nm = nmap(a.ID);
+  Object.keys(LP_XL).forEach(kode => {
+    const c = c1[LP_XL[kode]]; if (!c) return;
+    if (isNA(a.ID, kode)) putStr(d1, c, 'N/A'); else if (nm[kode] !== undefined && nm[kode] !== '') putNum(d1, c, Number(nm[kode])); else clear(c);
+  });
+  const lead = String(a.LeadAuditor || '').trim(), meta = 'Perusahaan: ' + lpCo() + '   |   Audit: ' + a.Nama + '   |   Periode: ' + lpPeriode(a.TglMulai, a.TglSelesai) + (lead ? '   |   Lead Auditor: ' + lead : '') + (a.Status !== 'Disetujui' ? '   |   DATA SEMENTARA (audit belum disetujui)' : '');
+  const sd = d1.getElementsByTagName('sheetData')[0], rows = Array.from(sd.getElementsByTagName('row')), r4 = el(d1, 'row'); r4.setAttribute('r', '4'); r4.setAttribute('ht', '18'); r4.setAttribute('customHeight', '1');
+  const mc = el(d1, 'c'); mc.setAttribute('r', 'B4'); mc.setAttribute('s', String(sMeta)); r4.appendChild(mc); putStr(d1, mc, meta);
+  const after = rows.find(r => +r.getAttribute('r') > 4); if (after) sd.insertBefore(r4, after); else sd.appendChild(r4);
+  stripCache(d1); save('xl/worksheets/sheet1.xml', d1);
+
+  /* ---- GAP ANALYSIS: hanya rumus; cache grafik radar diperbarui agar tampil benar di penampil tanpa kalkulasi ---- */
+  const d2 = await load('xl/worksheets/sheet2.xml'); stripCache(d2); save('xl/worksheets/sheet2.xml', d2);
+  const sk = hitungSkor(a.ID); let ch = await z.file('xl/charts/chart1.xml').async('string');
+  ch = ch.replace(/(<c:f>'GAP ANALYSIS'!\$F\$5:\$F\$11<\/c:f>\s*<c:numCache>)([\s\S]*?)(<\/c:numCache>)/, (m0, p1, mid, p3) => p1 + '<c:formatCode>0.0%</c:formatCode><c:ptCount val="' + sk.per.length + '"/>' + sk.per.map((e, i) => '<c:pt idx="' + i + '"><c:v>' + (e.persen / 100) + '</c:v></c:pt>').join('') + p3);
+  z.file('xl/charts/chart1.xml', ch);
+
+  /* ---- PICA: satu baris per nomor ketidaksesuaian (NC), sama dengan Lampiran VII/VIII ---- */
+  const d3 = await load('xl/worksheets/sheet3.xml'), nc = lpNC(a), sd3 = d3.getElementsByTagName('sheetData')[0], tmpl = Array.from(sd3.getElementsByTagName('row')).find(r => r.getAttribute('r') === '7');
+  const sty = {}; Array.from(tmpl.getElementsByTagName('c')).forEach(c => { sty[c.getAttribute('r').replace(/\d+/, '')] = c.getAttribute('s'); });
+  const uniq = arr => { const o = {}, r = []; arr.forEach(x => { x = String(x || '').trim(); if (x && !o[lc(x)]) { o[lc(x)] = 1; r.push(x); } }); return r; };
+  if (nc.length) {
+    sd3.removeChild(tmpl);
+    nc.forEach((x, i) => {
+      const r = 7 + i, multi = x.items.length > 1, row = el(d3, 'row'); row.setAttribute('r', String(r));
+      const akar = uniq(x.items.map(t => [t.Why1, t.Why2, t.Why3, t.Why4, t.Why5].filter(Boolean).join(' → ') + (t.AkarMasalah ? (t.Why1 ? '. ' : '') + t.AkarMasalah : ''))), tind = [];
+      x.pica.forEach(p => { String(p.Koreksi || '').split(/\r?\n/).filter(z => z.trim()).forEach(z => tind.push(z.trim())); String(p.Korektif || '').split(/\r?\n/).filter(z => z.trim()).forEach(z => tind.push(z.trim())); });
+      const pic = uniq(x.pica.map(p => p.PIC || lpUser(p.PICEmail)).concat(x.items.map(t => t.PICDitunjuk))), vals = { B: i + 1, C: x.no, D: x.items.map(t => (multi ? '- ' : '') + lpDesc(t)).join('\n'), E: akar.map(t => (akar.length > 1 ? '- ' : '') + t).join('\n'), F: tind.map(t => (tind.length > 1 ? '- ' : '') + t).join('\n'), G: pic.join(', '), H: lpSerial(x.tenggat), I: x.items.every(t => t.Status === 'Closed') ? 'Closed' : 'Open' };
+      'BCDEFGHI'.split('').forEach(col => {
+        const c = el(d3, 'c'); c.setAttribute('r', col + r); c.setAttribute('s', sty[col]); const v = vals[col];
+        if (v === null || v === undefined || v === '') { /* kosong */ } else if (typeof v === 'number') putNum(d3, c, v); else putStr(d3, c, v);
+        row.appendChild(c);
+      });
+      sd3.appendChild(row);
+    });
+    const last = 6 + nc.length, fix = s => s.replace(/I7:I7/g, 'I7:I' + last);
+    Array.from(d3.getElementsByTagName('f')).forEach(f => { f.textContent = fix(f.textContent); });
+    Array.from(d3.getElementsByTagName('dataValidation')).forEach(v => v.setAttribute('sqref', fix(v.getAttribute('sqref'))));
+    Array.from(d3.getElementsByTagName('autoFilter')).forEach(v => v.setAttribute('ref', 'B6:I' + last));
+    Array.from(d3.getElementsByTagName('dimension')).forEach(v => v.setAttribute('ref', 'B2:I' + last));
+  }
+  stripCache(d3); save('xl/worksheets/sheet3.xml', d3);
+  return z.generateAsync({ type: 'blob', mimeType: LP_XLSX, compression: 'DEFLATE' });
 }
