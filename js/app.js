@@ -196,6 +196,11 @@ function applyLocal(t, r, del) {
     n[r.Kode] = { n: r.Nilai === '' ? '' : Number(r.Nilai), c: r.Catatan !== undefined ? r.Catatan : (n[r.Kode] ? n[r.Kode].c : ''), s: r.Selesai !== undefined ? r.Selesai : (n[r.Kode] ? n[r.Kode].s : 0), a: r.NA !== undefined ? (Number(r.NA) ? 1 : 0) : (n[r.Kode] ? n[r.Kode].a : 0), al: r.AlasanNA !== undefined ? r.AlasanNA : (n[r.Kode] ? n[r.Kode].al : '') };
     return;
   }
+  if (t === 'Temuan' && (r.Kategori === 'Kesesuaian' || (del && (S.d.ks || []).some(x => x.ID === r.ID)))) {
+    const ar = S.d.ks || (S.d.ks = []), j = ar.findIndex(x => x.ID === r.ID);
+    if (del) { if (j > -1) ar.splice(j, 1); } else if (j > -1) Object.assign(ar[j], r); else ar.push(Object.assign({}, r));
+    return;
+  }
   const def = TBL[t]; if (!def) return;
   const arr = S.d[def[0]], key = def[1], i = arr.findIndex(x => x[key] === r[key]);
   if (del) { if (i > -1) arr.splice(i, 1); } else if (i > -1) Object.assign(arr[i], r); else arr.push(Object.assign({}, r));
@@ -230,6 +235,7 @@ window.addEventListener('beforeunload', () => { persistQ(); snapshot(); });
 /* ----------------------- Bootstrap & sinkronisasi ----------------------- */
 function ingest(data) {
   S.d = data; S.user = data.user; S._kr = null; if (data.dv) S.dv = data.dv; if (!S.d.dokumen) S.d.dokumen = [];
+  S.d.ks = (data.temuan || []).filter(t => t.Kategori === 'Kesesuaian'); S.d.temuan = (data.temuan || []).filter(t => t.Kategori !== 'Kesesuaian');   // catatan kesesuaian (KS) tidak ikut hitungan temuan/PICA
   const nn = {}; (data.penilaian || []).forEach(x => { (nn[x[0]] = nn[x[0]] || {})[x[1]] = { n: x[2], c: x[3] || '', s: x[6] ? 1 : 0, a: x[7] ? 1 : 0, al: x[8] || '' }; });
   S.nilai = nn; delete S.d.penilaian;
   try { brandFromParams(); } catch (e) { }
@@ -808,7 +814,7 @@ function rowHtml(k, child) {
     temuanButirHtml(a.ID, k.Kode) +
     '<div class="flex wrap mt8" style="margin-top:10px"><button class="btn sm ghost" data-k="' + esc(k.Kode) + '" onclick="toggleRow(this.dataset.k)"><span class="ms sm">' + (open ? 'expand_less' : 'edit_note') + '</span>Catatan & bukti' + (note || evidenceOf({ auditId: a.ID, kode: k.Kode }).length ? ' •' : '') + '</button>' +
     (can ? '<button class="btn sm ghost" data-k="' + esc(k.Kode) + '" onclick="naModal(this.dataset.k,true)" title="Butir tidak berlaku pada objek audit ini"><span class="ms sm">block</span>Tandai N/A</button>' : '') +
-    (canTemuan() && a.Status !== 'Disetujui' ? '<button class="btn sm warn" data-k="' + esc(k.Kode) + '" onclick="temuanModal({kode:this.dataset.k})"><span class="ms sm">warning</span>Buat temuan</button>' : '') + (v && v.s ? '<span class="chip ok"><span class="ms sm">check</span>Selesai diperiksa</span>' : '') + '</div>' +
+    (typeof ksBtnHtml === 'function' ? ksBtnHtml(a, k, val) : '') + (canTemuan() && a.Status !== 'Disetujui' ? '<button class="btn sm warn" data-k="' + esc(k.Kode) + '" onclick="temuanModal({kode:this.dataset.k})"><span class="ms sm">warning</span>Buat temuan</button>' : '') + (v && v.s ? '<span class="chip ok"><span class="ms sm">check</span>Selesai diperiksa</span>' : '') + '</div>' +
     (open ? '<div class="detail"><label class="label" for="nt-' + esc(k.Kode) + '">Catatan lapangan & fakta temuan</label><textarea class="textarea" id="nt-' + esc(k.Kode) + '" data-k="' + esc(k.Kode) + '" onchange="saveNote(this)"' + (can ? '' : ' disabled') + ' placeholder="Identitas sarana, nomor lambung, personel yang diwawancara…">' + esc(note) + '</textarea><div class="label mt8" style="margin-top:10px">Bukti objektif</div>' + evidenceHtml({ auditId: a.ID, kode: k.Kode }, can || isR('LEAD', 'AUDITOR')) +
       (can ? '<label class="check mt8"><input type="checkbox" data-k="' + esc(k.Kode) + '" onchange="markDone(this)"' + (v && v.s ? ' checked' : '') + '> Tandai selesai diperiksa</label>' : '') + '</div>' : '') + '</div>';
 }
@@ -1356,7 +1362,7 @@ function wire() {
     S.token = TOK.get(); Q.items = ls.get('iasmkp_q') || []; loadPendingUploads();
     const snap = ls.get('iasmkp_snap');
     if (S.token && snap && snap.d && snap.user) {      // render instan dari cache lokal, lalu segarkan di latar belakang
-      S.d = snap.d; S.user = snap.user; S.nilai = snap.nilai || {}; S.audit = snap.audit; S.dv = snap.dv || null; if (!S.d.dokumen) S.d.dokumen = []; Q.items.forEach(it => { try { applyLocal(it.t, it.r, it.del); } catch (e) { } });
+      S.d = snap.d; if (!S.d.ks) S.d.ks = []; S.user = snap.user; S.nilai = snap.nilai || {}; S.audit = snap.audit; S.dv = snap.dv || null; if (!S.d.dokumen) S.d.dokumen = []; Q.items.forEach(it => { try { applyLocal(it.t, it.r, it.del); } catch (e) { } });
       S.page = ss.get('iasmkp_pg') || 'dashboard'; paintUser(); showApp(); renderAll(); setSync(Q.items.length ? 'pending' : 'ok');
       resync(true).then(() => { if (Q.items.length) flush(); pollVer(); }); return;  // selalu ambil data segar sekali per pembukaan (salinan lokal bisa usang)
     }

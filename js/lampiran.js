@@ -44,39 +44,79 @@ function lpRingkas(s) {
   const j = c.lastIndexOf(' '); return (j > 150 ? c.slice(0, j) : c.slice(0, 237)) + '…';
 }
 /** Lampiran VI: butir (sub / sub-sub elemen) yang nilai auditnya = nilai maksimum. */
-/** Temuan Kesesuaian (otomatis): setiap butir bernilai penuh. Uraian = catatan auditor; bila belum ada catatan dipakai teks rubrik tingkat maksimum. Nomor KS-001, KS-002, … menurut urutan kode butir. Tidak memakai PICA/tenggat dan tidak ikut rekap Kritikal/Mayor/Minor. */
+/* =====================================================================
+   Catatan Kesesuaian (KS): ditulis auditor pada butir yang bernilai penuh, bentuknya seperti catatan ketidaksesuaian.
+   Disimpan sebagai baris Temuan berkategori "Kesesuaian" (nomor KS-001…), berstatus Closed, tanpa PICA/tenggat,
+   tidak ikut hitungan Kritikal/Mayor/Minor, dan masuk Praktik baik (5.1.1) serta Lampiran VI. Tidak diambil otomatis dari rubrik.
+   ===================================================================== */
+/** Butir (sub elemen / sub-sub elemen) yang kini bernilai penuh dan bukan N/A. */
+function ksPenuh(aid) {
+  const nl = nilaiOf(aid), out = [];
+  unitKr().forEach(k => { if (isNA(aid, k.Kode)) return; const v = nl[k.Kode], mx = Number(k.NilaiMaks); if (!v || v.n === '' || v.n === null || v.n === undefined || !(mx > 0) || Number(v.n) < mx) return; out.push({ k, kode: k.Kode, nilai: Number(v.n) }); });
+  return out.sort((x, y) => lpCmp(x.kode, y.kode));
+}
+const ksRecs = aid => (S.d.ks || []).filter(r => r.AuditID === aid).sort((x, y) => lpCmp(x.Kode, y.Kode) || String(x.Nomor).localeCompare(String(y.Nomor)));
 function ksList(aid) {
-  const nl = nilaiOf(aid), out = [], co = lpCo();
-  unitKr().forEach(k => {
-    if (isNA(aid, k.Kode)) return; const v = nl[k.Kode], mx = Number(k.NilaiMaks);
-    if (!v || v.n === '' || v.n === null || v.n === undefined || !(mx > 0) || Number(v.n) < mx) return;
-    const cat = String(v.c || '').trim(), rb = parseRubrik(k.Rubrik)[String(mx)];
-    const ur = cat || (rb ? rb.replace(/pemegang IUP,\s*IUPK,\s*IUP Operasi Produksi khusus untuk Pengolahan dan\/atau Pemurnian,\s*IPR,\s*atau IUJP/gi, co) : co + ' telah memenuhi seluruh persyaratan ' + k.Nama + ' sesuai ketentuan SMKP.');
-    out.push({ k, kode: k.Kode, sub: subOf(k.Kode), nilai: Number(v.n), uraian: ur, ada: true, catatan: !!cat });
-  });
-  out.sort((x, y) => lpCmp(x.kode, y.kode)); out.forEach((x, i) => { x.no = 'KS-' + String(i + 1).padStart(3, '0'); });
-  return out;
+  const penuh = {}; ksPenuh(aid).forEach(f => { penuh[f.kode] = f; });
+  return ksRecs(aid).map(r => { const f = penuh[r.Kode], uraian = String(r.Uraian || '').trim(); return { rec: r, k: f ? f.k : (krMap()[r.Kode] || {}), kode: r.Kode, sub: subOf(r.Kode), nilai: f ? f.nilai : null, no: r.Nomor, uraian, lokasi: r.Lokasi || '', acuan: r.Persyaratan || '', catatan: true, valid: !!f && !!uraian }; });
 }
-const ksTemuan = aid => ksList(aid).filter(x => x.ada);
-/** Bentuk yang sama dengan baris Praktik_Baik, supaya langsung masuk ke Praktik baik (5.1.1), Ringkasan, dan laporan. */
-const ksPraktik = aid => ksTemuan(aid).map(x => ({ ID: 'KS|' + aid + '|' + x.kode, AuditID: aid, Kode: x.kode, Uraian: x.uraian, Lokasi: '', ks: x.no, auto: true }));
-/** Panel ringkas di halaman Temuan. */
+/** Hanya catatan yang masih valid (butirnya masih bernilai penuh) yang masuk laporan dan lampiran. */
+const ksTemuan = aid => ksList(aid).filter(x => x.valid);
+/** Bentuk yang sama dengan baris Praktik_Baik, supaya langsung masuk ke Praktik baik (5.1.1) dan Ringkasan. */
+const ksPraktik = aid => ksTemuan(aid).map(x => ({ ID: 'KS|' + x.rec.ID, AuditID: aid, Kode: x.kode, Uraian: x.uraian, Lokasi: x.lokasi, ks: x.no, auto: false }));
+const ksItemHtml = x => '<div class="click" style="padding:8px 0;border-top:1px solid var(--line,#e3e7f0);cursor:pointer" data-id="' + esc(x.rec.ID) + '" onclick="ksModal({id:this.dataset.id})"><div class="flex wrap" style="gap:6px;align-items:center"><span class="chip ' + (x.valid ? 'ok' : 'maj') + '">' + esc(x.no) + '</span><span class="chip info">' + (x.k.Level === 'subsub' ? 'Sub-sub elemen ' : 'Sub-elemen ') + esc(x.kode) + '</span>' + (x.lokasi ? '<span class="muted sm">' + esc(x.lokasi) + '</span>' : '') + (x.valid ? '' : '<span class="chip maj">nilai tidak penuh lagi — tidak ikut laporan</span>') + '</div><div class="sm" style="margin-top:4px">' + esc(x.uraian) + '</div></div>';
+/** Panel di halaman Temuan. */
 function ksPanel(a) {
-  const all = ksList(a.ID), rub = all.filter(x => !x.catatan);
-  if (!all.length) return '';
-  return '<details class="card mt16" style="margin-top:12px"><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="chip ok"><span class="ms sm">verified</span>Kesesuaian</span><b>' + all.length + ' temuan kesesuaian (KS)</b><span class="muted sm">otomatis dari butir bernilai penuh · tanpa PICA dan tenggat · masuk Praktik baik (5.1.1) dan Lampiran VI</span></summary>' +
-    '<div class="rowlist" style="margin-top:10px">' + all.map(x => '<div class="card flat" style="background:var(--soft)"><div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="chip ok">' + esc(x.no) + '</span><span class="chip info">' + (x.k.Level === 'subsub' ? 'Sub-sub elemen ' : 'Sub-elemen ') + esc(x.kode) + '</span><span class="muted sm">' + esc(x.k.Nama) + '</span>' + (x.catatan ? '' : '<span class="chip mute">uraian dari rubrik</span>') + '</div><div class="sm" style="margin-top:6px">' + esc(x.uraian) + '</div></div>').join('') + '</div>' +
-    (rub.length ? '<div class="banner mt8" style="margin-top:10px"><span class="ms">edit_note</span><div><b>' + rub.length + ' butir memakai teks rubrik sebagai uraian</b><span class="sm">Isi “Catatan & bukti” di Checklist agar uraiannya berisi fakta lapangan: ' + rub.slice(0, 12).map(x => esc(x.kode)).join(', ') + (rub.length > 12 ? ' …' : '') + '.</span></div></div>' : '') + '</details>';
+  const all = ksList(a.ID), penuh = ksPenuh(a.ID), belum = penuh.filter(f => !all.some(x => x.kode === f.kode && x.valid)), bisa = canTemuan() && a.Status !== 'Disetujui';
+  if (!all.length && !penuh.length) return '';
+  return '<details class="card mt16" style="margin-top:12px"' + (all.length ? '' : ' open') + '><summary style="cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="chip ok"><span class="ms sm">verified</span>Kesesuaian</span><b>' + all.filter(x => x.valid).length + ' catatan kesesuaian (KS)</b><span class="muted sm">ditulis auditor pada butir bernilai penuh · tanpa PICA dan tenggat · masuk Praktik baik (5.1.1) dan Lampiran VI</span></summary>' +
+    (bisa && penuh.length ? '<div style="margin-top:10px"><button class="btn sm primary" onclick="ksModal({})"><span class="ms sm">add_task</span>Catatan kesesuaian</button></div>' : '') +
+    '<div style="margin-top:6px">' + (all.length ? all.map(ksItemHtml).join('') : '<div class="muted sm" style="margin-top:8px">Belum ada catatan kesesuaian.</div>') + '</div>' +
+    (belum.length ? '<div class="banner mt8" style="margin-top:10px"><span class="ms">edit_note</span><div><b>' + belum.length + ' butir bernilai penuh belum punya catatan kesesuaian</b><span class="sm">' + belum.slice(0, 14).map(f => esc(f.kode)).join(', ') + (belum.length > 14 ? ' …' : '') + '</span></div></div>' : '') + '</details>';
 }
-/** Blok kecil pada kartu butir di Checklist: tampil bila butir bernilai penuh. */
+/** Pada kartu butir di Checklist: daftar catatan kesesuaian milik butir yang bernilai penuh. */
 function ksButirHtml(aid, kode) {
-  const x = ksList(aid).find(z => z.kode === kode); if (!x) return '';
-  return '<div class="detail" style="margin-top:10px;background:var(--ok-bg,#ecfdf5)"><div class="flex wrap" style="gap:8px;align-items:center"><span class="chip ok"><span class="ms sm">verified</span>' + esc(x.no) + '</span><b class="sm">Temuan Kesesuaian (otomatis)</b><span class="muted sm">nilai penuh · tanpa PICA dan tenggat · masuk Praktik baik (5.1.1) dan Lampiran VI</span></div><div class="sm" style="margin-top:6px">' + esc(x.uraian) + '</div>' + (x.catatan ? '' : '<div class="muted sm" style="margin-top:4px">Uraian memakai teks rubrik. Isi “Catatan &amp; bukti” untuk menggantinya dengan fakta lapangan.</div>') + '</div>';
+  if (!ksPenuh(aid).some(f => f.kode === kode)) return '';
+  const rs = ksList(aid).filter(x => x.kode === kode);
+  return '<div class="detail" style="margin-top:10px;background:var(--ok-bg,#ecfdf5)"><div class="sm b"><span class="ms sm">verified</span> Nilai penuh · ' + (rs.length ? rs.length + ' catatan kesesuaian' : 'belum ada catatan kesesuaian') + '</div>' + rs.map(ksItemHtml).join('') + (rs.length ? '' : '<div class="muted sm" style="margin-top:4px">Tuliskan catatan kesesuaian agar butir ini masuk Praktik baik (5.1.1) dan Lampiran VI.</div>') + '</div>';
+}
+function ksBtnHtml(a, k, val) {
+  if (a.Status === 'Disetujui' || !canTemuan() || !ksPenuh(a.ID).some(f => f.kode === k.Kode)) return '';
+  return '<button class="btn sm ok" data-k="' + esc(k.Kode) + '" onclick="ksModal({kode:this.dataset.k})"><span class="ms sm">verified</span>Catatan kesesuaian</button>';
+}
+/** Form catatan kesesuaian — susunannya mengikuti form catatan ketidaksesuaian. */
+function ksModal(opt) {
+  opt = opt || {}; const a = curAudit(); if (!a) { toast('Pilih audit dahulu.', 'warn'); return; }
+  if (a.Status === 'Disetujui') { toast('Audit sudah disetujui.', 'warn'); return; }
+  const rec = opt.id ? (S.d.ks || []).find(x => x.ID === opt.id) : null; if (opt.id && !rec) return;
+  const penuh = ksPenuh(a.ID); if (!rec && !penuh.length) { toast('Belum ada butir bernilai penuh. Catatan kesesuaian hanya untuk butir dengan nilai maksimum.', 'warn', 6500); return; }
+  const kr = krMap(), opsi = penuh.map(f => ({ kode: f.kode, nama: f.k.Nama })); if (rec && !opsi.some(o => o.kode === rec.Kode)) opsi.unshift({ kode: rec.Kode, nama: (kr[rec.Kode] || {}).Nama || '' });
+  const sel = rec ? rec.Kode : (opt.kode && opsi.some(o => o.kode === opt.kode) ? opt.kode : opsi[0].kode), files = [];
+  const ov = openModal(mHead(rec ? 'Catatan kesesuaian ' + rec.Nomor : 'Catatan kesesuaian', 'verified') + '<div class="m-body">' +
+    '<div class="field"><label class="label">Butir kriteria SMKP (bernilai penuh) *</label><select class="select" id="ksK">' + opsi.map(o => '<option value="' + esc(o.kode) + '"' + (o.kode === sel ? ' selected' : '') + '>' + esc(o.kode) + ' — ' + esc(String(o.nama).slice(0, 90)) + '</option>').join('') + '</select></div>' +
+    '<div class="field"><label class="label">Lokasi / area</label><input class="input" id="ksL" list="dlLokKs" placeholder="Contoh: Workshop Pit 3" value="' + esc(rec ? rec.Lokasi || '' : '') + '"><datalist id="dlLokKs">' + lokasiOptions(a.ID).map(l => '<option value="' + esc(l) + '">').join('') + '</datalist></div>' +
+    '<div class="field"><label class="label">Uraian kesesuaian (fakta objektif) *</label><textarea class="textarea" id="ksU" placeholder="Kondisi yang ditemukan sudah sesuai: dokumen, rekaman, hasil wawancara, atau pengamatan lapangan…">' + esc(rec ? rec.Uraian || '' : '') + '</textarea></div>' +
+    '<div class="field"><label class="label">Persyaratan / acuan yang dipenuhi</label><textarea class="textarea" id="ksP" placeholder="Pasal peraturan, prosedur, atau standar">' + esc(rec ? rec.Persyaratan || '' : '') + '</textarea></div>' +
+    '<div class="banner info"><span class="ms">verified</span><div><b>Kesesuaian — bukan ketidaksesuaian</b><span class="sm">Tidak memerlukan PICA dan tenggat, tidak mengganggu status Review, serta otomatis masuk Praktik baik (5.1.1) dan Lampiran VI.</span></div></div>' +
+    '<div class="field"><label class="label">Bukti foto / dokumen</label>' + (rec ? evidenceHtml({ auditId: a.ID, temuanId: rec.ID }, true) : '<div class="flex wrap"><button type="button" class="btn ghost sm" id="ksFoto"><span class="ms sm">photo_camera</span>Ambil foto</button><button type="button" class="btn ghost sm" id="ksFile"><span class="ms sm">attach_file</span>Pilih berkas</button><span class="muted sm" id="ksFl">Belum ada berkas</span></div>') + '</div></div>' +
+    '<div class="m-foot">' + (rec ? '<button class="btn ghost" id="ksDel" style="margin-right:auto"><span class="ms">delete</span>Hapus</button>' : '') + '<button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn primary" id="ksGo"><span class="ms">save</span>Simpan catatan</button></div>', { wide: true });
+  const addF = cam => pickFile({ camera: cam }, f => { files.push(f); $('#ksFl').textContent = files.length + ' berkas dipilih'; });
+  if (!rec) { $('#ksFoto', ov).onclick = () => addF(true); $('#ksFile', ov).onclick = () => addF(false); }
+  if (rec) $('#ksDel', ov).onclick = async () => { const c = await confirmBox('Hapus catatan kesesuaian?', rec.Nomor + ' akan dihapus dari Praktik baik dan Lampiran VI.', 'Hapus', 'danger'); if (!c) return; save('Temuan', { ID: rec.ID, AuditID: a.ID }, true); closeModal(); touch(); toast('Catatan kesesuaian dihapus.', 'ok'); };
+  $('#ksGo', ov).onclick = () => {
+    const u = $('#ksU').value.trim(); if (!u) { toast('Uraian kesesuaian wajib diisi.', 'err'); return; }
+    const k = $('#ksK').value, data = { Kode: k, Lokasi: $('#ksL').value.trim(), Uraian: u, Persyaratan: $('#ksP').value.trim() };
+    if (rec) { save('Temuan', Object.assign({ ID: rec.ID, AuditID: a.ID, Kategori: 'Kesesuaian' }, data)); closeModal(); touch(); toast('Catatan ' + rec.Nomor + ' diperbarui.', 'ok'); return; }
+    const n = (S.d.ks || []).filter(x => x.AuditID === a.ID).reduce((m, x) => { const z = /(\d+)$/.exec(String(x.Nomor || '')); return z && +z[1] > m ? +z[1] : m; }, 0) + 1, id = uid(), no = 'KS-' + String(n).padStart(3, '0');
+    save('Temuan', Object.assign({ ID: id, AuditID: a.ID, Nomor: no, Departemen: '', Kategori: 'Kesesuaian', KategoriUsulan: '', Status: 'Closed', Tenggat: '', PICDitunjuk: '', Oleh: S.user.email, TS: nowIso(), TglTemuan: todayIso() }, data));
+    files.forEach(f => uploadEvidence(f, { auditId: a.ID, temuanId: id, kode: k })); closeModal(); touch(); toast('Catatan kesesuaian ' + no + ' disimpan.', 'ok');
+  };
 }
 function lpSesuai(a) {
   const el = elMap(), kr = krMap(), nl = nilaiOf(a.ID); let dinilai = 0; unitKr().forEach(k => { if (isNA(a.ID, k.Kode)) return; const v = nl[k.Kode]; if (v && v.n !== '' && v.n !== null && v.n !== undefined) dinilai++; });
-  const all = ksList(a.ID), items = all.filter(x => x.ada).map(x => { const root = rootOf(x.kode), kk = x.k; return { no: x.no, k: kk, nilai: x.nilai, cat: x.uraian, elemen: 'Elemen ' + root + (el[root] ? ' ' + el[root].Nama : ''), sublabel: (kk.Level === 'subsub' ? 'Sub Sub Elemen ' : 'Sub Elemen ') + kk.Kode + ' ' + kk.Nama, induk: kr[x.sub] ? kr[x.sub].Nama : '' }; });
-  return { items, dinilai, penuh: all.length, tanpa: all.filter(x => !x.catatan).length };
+  const ks = ksTemuan(a.ID), penuh = ksPenuh(a.ID);
+  const items = ks.map(x => { const root = rootOf(x.kode), kk = x.k; return { no: x.no, k: kk, nilai: x.nilai, cat: x.uraian, lokasi: x.lokasi, acuan: x.acuan, elemen: 'Elemen ' + root + (el[root] ? ' ' + el[root].Nama : ''), sublabel: (kk.Level === 'subsub' ? 'Sub Sub Elemen ' : 'Sub Elemen ') + kk.Kode + ' ' + kk.Nama, induk: kr[x.sub] ? kr[x.sub].Nama : '' }; });
+  return { items, dinilai, penuh: penuh.length, tanpa: penuh.filter(f => !ks.some(x => x.kode === f.kode)).length };
 }
 /** Lampiran VII dan VIII: satu nomor NC untuk tiap sub elemen pada tiap kategori (sama seperti pengelompokan di laporan dan ringkasan). */
 function lpNC(a) {
@@ -109,7 +149,7 @@ function rLampiran() {
   if (sem) h += '<div class="banner" style="margin-bottom:12px"><span class="ms">info</span><div><b>Audit belum disetujui</b><span class="sm">Setiap lampiran akan diberi tanda “DATA SEMENTARA” di bagian atas dokumen.</span></div></div>';
   const chip = (cls, t) => '<span class="chip ' + cls + '">' + t + '</span> ';
   const info = {
-    vi: chip('ok', st.s.items.length + ' temuan kesesuaian (KS)') + (st.s.tanpa ? chip('info', st.s.tanpa + ' uraian dari rubrik') : '') + chip('info', st.s.dinilai + ' butir dinilai'),
+    vi: chip('ok', st.s.items.length + ' temuan kesesuaian (KS)') + (st.s.tanpa ? chip('maj', st.s.tanpa + ' butir penuh belum ada catatan') : '') + chip('info', st.s.dinilai + ' butir dinilai'),
     vii: chip('info', st.nc.length + ' ketidaksesuaian') + chip('crit', 'Kritikal ' + st.c.Kritikal) + chip('maj', 'Mayor ' + st.c.Mayor) + chip('min', 'Minor ' + st.c.Minor) + chip('ok', '≈ ' + st.hal + ' halaman'),
     viii: chip('info', st.nc.length + ' baris rekap')
   };
@@ -207,9 +247,9 @@ const lpHead = (k, a, first, W, judul2) => [].concat(k.sem(a), judul2.map((t, i)
 function lpDocVI(k, a) {
   const W = 9360, d = k.d, s = lpSesuai(a), co = lpCo(); const ch = lpHead(k, a, true, W, ['FORMULIR KESESUAIAN AUDIT', 'PENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN']);
   ch.push(k.gap(160), k.para('Uraian Kesesuaian', { run: { bold: true } }), k.gap(60));
-  if (!s.items.length) ch.push(k.para('Belum ada temuan kesesuaian: butir yang bernilai penuh akan otomatis masuk ke lampiran ini.', { run: { italics: true, color: '666666' } }));
+  if (!s.items.length) ch.push(k.para('Belum ada catatan kesesuaian. Tuliskan lewat tombol “Catatan kesesuaian” pada butir yang bernilai penuh di Checklist.', { run: { italics: true, color: '666666' } }));
   s.items.forEach(x => {
-    const ket = k.paras(x.cat); ket.push(k.para('Nilai audit ' + x.nilai + ' dari nilai maksimum ' + x.k.NilaiMaks + '.', { run: { italics: true, size: 16, color: '666666' } }));
+    const ket = k.paras(x.cat); if (x.lokasi) ket.push(k.para('Lokasi: ' + x.lokasi, { run: { size: 18 } })); if (x.acuan) ket.push(k.para('Acuan: ' + x.acuan, { run: { size: 18 } })); ket.push(k.para('Nilai audit ' + x.nilai + ' dari nilai maksimum ' + x.k.NilaiMaks + '.', { run: { italics: true, size: 16, color: '666666' } }));
     const kp = { p: { keepNext: true } };
     ch.push(k.tbl([1900, W - 1900], [
       k.row([k.cell([k.para('Nomor', kp)], 1900), k.cell([k.para(x.no, Object.assign({ run: { bold: true } }, kp))], W - 1900)], { cantSplit: true }),
