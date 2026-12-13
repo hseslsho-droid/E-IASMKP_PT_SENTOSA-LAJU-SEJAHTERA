@@ -12,6 +12,7 @@ const LP_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.she
 const LP_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const LP_DEF = [
   { id: 'i', no: 'I', ext: 'xlsx', judul: 'Formulir Kriteria Audit SMKP Minerba', ket: 'Nilai audit setiap butir kriteria, skor per elemen, grafik radar (GAP Analysis), dan daftar tindak lanjut (PICA) dalam satu berkas Excel berumus.', slug: 'Formulir_Kriteria_SMKP' },
+  { id: 'ii', no: 'II', judul: 'Formulir Rencana Tindak Lanjut Ketidaksesuaian Audit', ket: 'Tabel rencana tindak lanjut tiap ketidaksesuaian: deskripsi, akar permasalahan, tindakan koreksi, penanggung jawab, dan batas waktu perbaikan.', slug: 'Formulir_Rencana_Tindak_Lanjut' },
   { id: 'vi', no: 'VI', judul: 'Formulir Kesesuaian Audit', ket: 'Sub elemen yang nilai auditnya sama dengan nilai maksimum, lengkap dengan uraian kesesuaiannya.', slug: 'Formulir_Kesesuaian' },
   { id: 'vii', no: 'VII', judul: 'Formulir Ketidaksesuaian dan Tindak Lanjut', ket: 'Satu formulir dua halaman per ketidaksesuaian: uraian temuan, tindak lanjut auditee, dan verifikasi auditor.', slug: 'Formulir_Ketidaksesuaian_dan_Tindak_Lanjut' },
   { id: 'viii', no: 'VIII', judul: 'Formulir Rekapitulasi Ketidaksesuaian', ket: 'Tabel rekap seluruh ketidaksesuaian beserta kategori dan batas waktu perbaikan.', slug: 'Formulir_Rekapitulasi_Ketidaksesuaian' }
@@ -137,7 +138,8 @@ function lpDesc(t) {
 }
 function lpStats(a) {
   const s = lpSesuai(a), nc = lpNC(a), c = { Kritikal: 0, Mayor: 0, Minor: 0 }; nc.forEach(x => c[x.kat]++);
-  return { s, nc, c, hal: nc.reduce((n, x) => n + 1 + Math.max(1, x.pica.length), 0) };
+  const rencana = nc.filter(x => x.pica.some(p => String(p.Koreksi || '').trim() || String(p.Korektif || '').trim())).length;
+  return { s, nc, c, rencana, hal: nc.reduce((n, x) => n + 1 + Math.max(1, x.pica.length), 0) };
 }
 
 /* ------------------------------ Halaman ------------------------------ */
@@ -151,10 +153,11 @@ function rLampiran() {
   const info = {
     vi: chip('ok', st.s.items.length + ' temuan kesesuaian (KS)') + (st.s.tanpa ? chip('maj', st.s.tanpa + ' butir penuh belum ada catatan') : '') + chip('info', st.s.dinilai + ' butir dinilai'),
     vii: chip('info', st.nc.length + ' ketidaksesuaian') + chip('crit', 'Kritikal ' + st.c.Kritikal) + chip('maj', 'Mayor ' + st.c.Mayor) + chip('min', 'Minor ' + st.c.Minor) + chip('ok', '≈ ' + st.hal + ' halaman'),
-    viii: chip('info', st.nc.length + ' baris rekap')
+    viii: chip('info', st.nc.length + ' baris rekap'),
+    ii: chip('info', st.nc.length + ' ketidaksesuaian') + chip('ok', st.rencana + ' sudah ada rencana') + (st.nc.length - st.rencana > 0 ? chip('maj', (st.nc.length - st.rencana) + ' belum ada rencana') : '')
   };
   const sk = hitungSkor(a.ID); info.i = chip('ok', 'Pencapaian ' + Number(sk.total).toFixed(1).replace('.', ',') + '%') + chip('info', sk.terisi + ' dari ' + sk.butir + ' butir dinilai');
-  h += '<div class="muted sm" style="margin-bottom:10px">Isi lampiran diambil otomatis dari hasil audit di aplikasi dan diunduh sebagai berkas Excel (Lampiran I) atau Word (Lampiran VI–VIII) yang mengikuti format formulir resmi.</div><div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">';
+  h += '<div class="muted sm" style="margin-bottom:10px">Isi lampiran diambil otomatis dari hasil audit di aplikasi dan diunduh sebagai berkas Excel (Lampiran I) atau Word (Lampiran II dan VI–VIII) yang mengikuti format formulir resmi.</div><div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">';
   LP_DEF.forEach(d => {
     const kosong = (d.id === 'i' ? false : d.id === 'vi' ? !st.s.items.length : !st.nc.length);
     h += '<div class="card"><div class="sec-t">Lampiran ' + d.no + '</div><div class="b" style="font-size:15px;margin-bottom:4px">' + esc(d.judul) + '</div><div class="muted sm" style="margin-bottom:10px">' + esc(d.ket) + '</div>' +
@@ -175,7 +178,7 @@ async function lpUnduh(btn, ids, zip) {
     for (const id of ids) { const d = LP_DEF.find(x => x.id === id); files.push({ name: 'Lampiran_' + d.no + '_' + d.slug + '_' + slug + '_' + tgl + '.' + (d.ext || 'docx'), blob: await lpBuat(id, a) }); }
     if (zip) {
       if (!window.JSZip) await loadScript('./js/vendor/jszip.min.js');
-      const z = new window.JSZip(); files.forEach(f => z.file(f.name, f.blob)); const zb = await z.generateAsync({ type: 'blob' }), nm = 'Lampiran_I_VI-VIII_' + slug + '_' + tgl + '.zip';
+      const z = new window.JSZip(); files.forEach(f => z.file(f.name, f.blob)); const zb = await z.generateAsync({ type: 'blob' }), nm = 'Lampiran_Audit_' + slug + '_' + tgl + '.zip';
       lpSimpan(zb, nm); toast('ZIP dibuat: ' + nm, 'ok', 5000);
     } else { lpSimpan(files[0].blob, files[0].name); toast((files[0].name.endsWith('.xlsx') ? 'Excel' : 'Word') + ' dibuat: ' + files[0].name, 'ok', 5000); }
   } catch (e) { console.error(e); toast('Gagal membuat lampiran: ' + e.message, 'err', 7000); }
@@ -239,7 +242,7 @@ function lpKit() {
 async function lpBuat(id, a) {
   if (id === 'i') return lpBuatXlsx(a);
   const k = lpKit(), blob = d => window.docx.Packer.toBlob(d);
-  if (id === 'vi') return blob(lpDocVI(k, a)); if (id === 'vii') return blob(lpDocVII(k, a)); return blob(lpDocVIII(k, a));
+  if (id === 'ii') return blob(lpDocII(k, a)); if (id === 'vi') return blob(lpDocVI(k, a)); if (id === 'vii') return blob(lpDocVII(k, a)); return blob(lpDocVIII(k, a));
 }
 const lpHead = (k, a, first, W, judul2) => [].concat(k.sem(a), judul2.map((t, i) => k.title(t, i === 0 ? first : true)), [k.gap(160), k.fields([['Nama Perusahaan', lpCo()], ['Tanggal Audit', lpPeriode(a.TglMulai, a.TglSelesai)]], W)]);
 
@@ -323,6 +326,36 @@ function lpDocVIII(k, a) {
   ch.push(k.gap(160), k.tbl(kol, rows), k.gap(200), k.fields([['Jumlah Temuan Kritikal', String(c.Kritikal)], ['Jumlah Temuan Mayor', String(c.Mayor)], ['Jumlah Temuan Minor', String(c.Minor)]], 4200), k.gap(200),
     k.sign([['Lead Auditor', ld ? [ld] : [], [lpTglS(a.TglPenutupan || a.TglSelesai)].filter(Boolean)]], 9360));
   return k.dok(ch, { judul: 'Lampiran VIII — Formulir Rekapitulasi Ketidaksesuaian', footer: 'Lampiran VIII', land: true });
+}
+
+/* ---------- Lampiran II: Formulir Rencana Tindak Lanjut Ketidaksesuaian Audit (landscape) ---------- */
+function lpDocII(k, a) {
+  const W = 12960, d = k.d, nc = lpNC(a), kol = [800, 3700, 2650, 2800, 1600, 1410], J = { p: { alignment: d.AlignmentType.JUSTIFIED } };
+  const uniq = arr => { const o = {}, r = []; arr.forEach(x => { x = String(x || '').trim(); if (x && !o[lc(x)]) { o[lc(x)] = 1; r.push(x); } }); return r; };
+  const lines = t => String(t || '').split(/\r?\n/).map(z => z.trim()).filter(Boolean);
+  const ch = lpHead(k, a, true, W, ['FORMULIR RENCANA TINDAK LANJUT KETIDAKSESUAIAN AUDIT', 'PENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN']);
+  const th = (t, i) => k.cell([k.para(t, { run: { bold: true }, p: { alignment: d.AlignmentType.CENTER } })], kol[i], { verticalAlign: d.VerticalAlign.CENTER });
+  const rows = [k.row(['No', 'Deskripsi Ketidaksesuaian', 'Akar Permasalahan', 'Tindakan Koreksi', 'Penanggung Jawab', 'Batas Waktu Perbaikan'].map(th), { tableHeader: true, cantSplit: true })];
+  nc.forEach((x, i) => {
+    const multi = x.items.length > 1;
+    const desk = x.items.map(t => (multi ? '- ' : '') + lpDesc(t)).join('\n');
+    const akar = uniq(x.items.map(t => [[t.Why1, t.Why2, t.Why3, t.Why4, t.Why5].filter(Boolean).join(' → '), t.AkarMasalah].filter(Boolean).join('. '))), tind = [];
+    x.pica.forEach(p => { lines(p.Koreksi).forEach(z => tind.push(z)); lines(p.Korektif).forEach(z => tind.push(z)); });
+    const pic = uniq(x.pica.map(p => p.PIC || lpUser(p.PICEmail))).concat(x.pica.length ? [] : uniq(x.items.map(t => t.PICDitunjuk)));
+    const tgls = x.pica.map(p => String(p.Target || '').slice(0, 10)).filter(Boolean).sort(), bw = tgls[0] || x.tenggat;
+    rows.push(k.row([
+      k.cell([k.para(String(i + 1), { p: { alignment: d.AlignmentType.CENTER } })], kol[0]),
+      k.cell(k.paras(desk, J), kol[1]),
+      k.cell(k.paras(akar.map(t => (akar.length > 1 ? '- ' : '') + t).join('\n'), J), kol[2]),
+      k.cell(tind.length ? k.bullets(tind) : [k.para('')], kol[3]),
+      k.cell(k.paras(pic.join('\n')), kol[4]),
+      k.cell([k.para(bw ? lpTgl(bw) : '')], kol[5])]));
+  });
+  if (!nc.length) rows.push(k.row([k.cell([k.para('Belum ada ketidaksesuaian yang ditetapkan kategorinya pada audit ini.', { run: { italics: true, color: '666666' } })], W, { columnSpan: 6 })]));
+  const ld = String(a.LeadAuditor || '').trim(), auditor = uniq([ld].concat(nc.reduce((r, x) => r.concat(x.items.map(t => lpUser(t.Oleh))), []))).slice(0, 3);
+  const auditi = uniq(nc.reduce((r, x) => r.concat(x.pica.map(p => p.PIC || lpUser(p.PICEmail))), [])).slice(0, 3), tg = lpTglS(a.TglPenutupan || a.TglSelesai);
+  ch.push(k.gap(160), k.tbl(kol, rows), k.gap(240), k.sign([['Nama Auditor', auditor, auditor.map(() => tg)], ['Nama Auditi', auditi, []]], 9360));
+  return k.dok(ch, { judul: 'Lampiran II — Formulir Rencana Tindak Lanjut Ketidaksesuaian Audit', footer: 'Lampiran II', land: true });
 }
 
 /* ------------------------------ Lampiran I: Excel (templat resmi diisi di browser) ------------------------------ */
