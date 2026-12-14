@@ -349,3 +349,16 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 .dk-bar[hidden]{display:none}
 .dk-bar i{width:9px;height:9px;border-radius:50%;background:#EF4444;animation:dkPulse 1.3s infinite;flex:none}
 @media (prefers-reduced-motion:reduce){.dk-btn.on,.dk-bar i{animation:none}}
+
+/* ---- Checklist: bilah sub-elemen & urutan; Catatan lapangan (v2.5.12) ---- */
+.clbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.clbar .clb{display:flex;align-items:center;gap:8px;min-width:0}
+.clbar .select{min-width:220px;max-width:min(560px,86vw)}
+.cl-pick{display:flex;gap:12px;align-items:center;text-align:left;cursor:pointer;border:1px solid var(--line);padding:14px}
+.cl-pick:hover{border-color:var(--blue);background:var(--soft)}
+.cl-item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:var(--soft)}
+.cl-sug{position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18);max-height:240px;overflow:auto}
+.cl-sug[hidden]{display:none}
+.cl-sug button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;font-size:13px;cursor:pointer;color:var(--text)}
+.cl-sug button:hover{background:var(--info-bg)}
+.cl-x{border:0;background:transparent;cursor:pointer;font-size:16px;line-height:1;color:inherit;padding:0 0 0 4px}
