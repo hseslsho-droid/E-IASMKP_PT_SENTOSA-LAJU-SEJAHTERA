@@ -13,6 +13,8 @@ const LP_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 
 const LP_DEF = [
   { id: 'i', no: 'I', ext: 'xlsx', judul: 'Formulir Kriteria Audit SMKP Minerba', ket: 'Nilai audit setiap butir kriteria, skor per elemen, grafik radar (GAP Analysis), dan daftar tindak lanjut (PICA) dalam satu berkas Excel berumus.', slug: 'Formulir_Kriteria_SMKP' },
   { id: 'ii', no: 'II', judul: 'Formulir Rencana Tindak Lanjut Ketidaksesuaian Audit', ket: 'Tabel rencana tindak lanjut tiap ketidaksesuaian: deskripsi, akar permasalahan, tindakan koreksi, penanggung jawab, dan batas waktu perbaikan.', slug: 'Formulir_Rencana_Tindak_Lanjut' },
+  { id: 'iii', no: 'III', judul: 'Daftar Hadir Pertemuan Pembukaan', ket: 'Daftar hadir peserta pertemuan pembukaan audit lengkap dengan kolom tanda tangan (gambar tanda tangan bila sudah dibubuhkan di aplikasi).', slug: 'Daftar_Hadir_Pertemuan_Pembukaan' },
+  { id: 'iv', no: 'IV', judul: 'Daftar Hadir Pertemuan Penutupan', ket: 'Daftar hadir peserta pertemuan penutupan audit lengkap dengan kolom tanda tangan (gambar tanda tangan bila sudah dibubuhkan di aplikasi).', slug: 'Daftar_Hadir_Pertemuan_Penutupan' },
   { id: 'vi', no: 'VI', judul: 'Formulir Kesesuaian Audit', ket: 'Sub elemen yang nilai auditnya sama dengan nilai maksimum, lengkap dengan uraian kesesuaiannya.', slug: 'Formulir_Kesesuaian' },
   { id: 'vii', no: 'VII', judul: 'Formulir Ketidaksesuaian dan Tindak Lanjut', ket: 'Satu formulir dua halaman per ketidaksesuaian: uraian temuan, tindak lanjut auditee, dan verifikasi auditor.', slug: 'Formulir_Ketidaksesuaian_dan_Tindak_Lanjut' },
   { id: 'viii', no: 'VIII', judul: 'Formulir Rekapitulasi Ketidaksesuaian', ket: 'Tabel rekap seluruh ketidaksesuaian beserta kategori dan batas waktu perbaikan.', slug: 'Formulir_Rekapitulasi_Ketidaksesuaian' }
@@ -139,7 +141,8 @@ function lpDesc(t) {
 function lpStats(a) {
   const s = lpSesuai(a), nc = lpNC(a), c = { Kritikal: 0, Mayor: 0, Minor: 0 }; nc.forEach(x => c[x.kat]++);
   const rencana = nc.filter(x => x.pica.some(p => String(p.Koreksi || '').trim() || String(p.Korektif || '').trim())).length;
-  return { s, nc, c, rencana, hal: nc.reduce((n, x) => n + 1 + Math.max(1, x.pica.length), 0) };
+  const hd = j => { const ls = (S.d.kehadiran || []).filter(x => x.AuditID === a.ID && x.Jenis === j); return { n: ls.length, ttd: ls.filter(x => x.TTD).length }; };
+  return { s, nc, c, rencana, h: { Pembukaan: hd('Pembukaan'), Penutupan: hd('Penutupan') }, hal: nc.reduce((n, x) => n + 1 + Math.max(1, x.pica.length), 0) };
 }
 
 /* ------------------------------ Halaman ------------------------------ */
@@ -154,17 +157,19 @@ function rLampiran() {
     vi: chip('ok', st.s.items.length + ' temuan kesesuaian (KS)') + (st.s.tanpa ? chip('maj', st.s.tanpa + ' butir penuh belum ada catatan') : '') + chip('info', st.s.dinilai + ' butir dinilai'),
     vii: chip('info', st.nc.length + ' ketidaksesuaian') + chip('crit', 'Kritikal ' + st.c.Kritikal) + chip('maj', 'Mayor ' + st.c.Mayor) + chip('min', 'Minor ' + st.c.Minor) + chip('ok', '≈ ' + st.hal + ' halaman'),
     viii: chip('info', st.nc.length + ' baris rekap'),
+    iii: chip('info', st.h.Pembukaan.n + ' peserta') + (st.h.Pembukaan.n ? chip(st.h.Pembukaan.ttd === st.h.Pembukaan.n ? 'ok' : 'maj', st.h.Pembukaan.ttd + ' sudah tanda tangan') : ''),
+    iv: chip('info', st.h.Penutupan.n + ' peserta') + (st.h.Penutupan.n ? chip(st.h.Penutupan.ttd === st.h.Penutupan.n ? 'ok' : 'maj', st.h.Penutupan.ttd + ' sudah tanda tangan') : ''),
     ii: chip('info', st.nc.length + ' ketidaksesuaian') + chip('ok', st.rencana + ' sudah ada rencana') + (st.nc.length - st.rencana > 0 ? chip('maj', (st.nc.length - st.rencana) + ' belum ada rencana') : '')
   };
   const sk = hitungSkor(a.ID); info.i = chip('ok', 'Pencapaian ' + Number(sk.total).toFixed(1).replace('.', ',') + '%') + chip('info', sk.terisi + ' dari ' + sk.butir + ' butir dinilai');
-  h += '<div class="muted sm" style="margin-bottom:10px">Isi lampiran diambil otomatis dari hasil audit di aplikasi dan diunduh sebagai berkas Excel (Lampiran I) atau Word (Lampiran II dan VI–VIII) yang mengikuti format formulir resmi.</div><div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">';
+  h += '<div class="muted sm" style="margin-bottom:10px">Isi lampiran diambil otomatis dari hasil audit di aplikasi dan diunduh sebagai berkas Excel (Lampiran I) atau Word (Lampiran II–IV dan VI–VIII) yang mengikuti format formulir resmi.</div><div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">';
   LP_DEF.forEach(d => {
-    const kosong = (d.id === 'i' ? false : d.id === 'vi' ? !st.s.items.length : !st.nc.length);
+    const kosong = (d.id === 'i' ? false : d.id === 'iii' ? !st.h.Pembukaan.n : d.id === 'iv' ? !st.h.Penutupan.n : d.id === 'vi' ? !st.s.items.length : !st.nc.length);
     h += '<div class="card"><div class="sec-t">Lampiran ' + d.no + '</div><div class="b" style="font-size:15px;margin-bottom:4px">' + esc(d.judul) + '</div><div class="muted sm" style="margin-bottom:10px">' + esc(d.ket) + '</div>' +
       '<div class="flex wrap" style="gap:6px;margin-bottom:12px">' + info[d.id] + '</div>' +
-      '<button class="btn primary" data-lp="' + d.id + '"><span class="ms">download</span>' + (d.ext === 'xlsx' ? 'Unduh Excel' : 'Unduh Word') + '</button>' + (kosong ? '<div class="muted sm" style="margin-top:8px">Belum ada data; dokumen akan berisi keterangan kosong.</div>' : '') + '</div>';
+      '<button class="btn primary" data-lp="' + d.id + '"><span class="ms">download</span>' + (d.ext === 'xlsx' ? 'Unduh Excel' : 'Unduh Word') + '</button>' + (kosong ? '<div class="muted sm" style="margin-top:8px">' + (d.id === 'iii' || d.id === 'iv' ? 'Belum ada peserta yang dicatat; isi lewat Jadwal & Penugasan.' : 'Belum ada data; dokumen akan berisi keterangan kosong.') + '</div>' : '') + '</div>';
   });
-  h += '</div><div class="card" style="margin-top:12px"><div class="flex wrap" style="justify-content:space-between;gap:10px;align-items:center"><div><div class="b">Unduh semua lampiran</div><div class="muted sm">Lampiran I, VI, VII, dan VIII dalam satu berkas ZIP.</div></div><button class="btn ghost" id="lpAll"><span class="ms">folder_zip</span>Unduh semua (ZIP)</button></div>' +
+  h += '</div><div class="card" style="margin-top:12px"><div class="flex wrap" style="justify-content:space-between;gap:10px;align-items:center"><div><div class="b">Unduh semua lampiran</div><div class="muted sm">Seluruh lampiran (I–IV dan VI–VIII) dalam satu berkas ZIP.</div></div><button class="btn ghost" id="lpAll"><span class="ms">folder_zip</span>Unduh semua (ZIP)</button></div>' +
     '<div class="muted sm" style="margin-top:10px">Catatan: satu nomor NC (NC-KRT, NC-MYR, NC-MNR) diberikan untuk tiap sub elemen pada setiap kategori, menurut urutan sub elemen, sama seperti pengelompokan di laporan. Temuan yang belum ditetapkan kategorinya dan OFI tidak ikut dimuat.</div></div>';
   el.innerHTML = h;
   $$('button[data-lp]', el).forEach(b => b.onclick = () => lpUnduh(b, [b.dataset.lp]));
@@ -242,7 +247,7 @@ function lpKit() {
 async function lpBuat(id, a) {
   if (id === 'i') return lpBuatXlsx(a);
   const k = lpKit(), blob = d => window.docx.Packer.toBlob(d);
-  if (id === 'ii') return blob(lpDocII(k, a)); if (id === 'vi') return blob(lpDocVI(k, a)); if (id === 'vii') return blob(lpDocVII(k, a)); return blob(lpDocVIII(k, a));
+  if (id === 'ii') return blob(lpDocII(k, a)); if (id === 'iii') return blob(lpDocHadir(k, a, 'Pembukaan')); if (id === 'iv') return blob(lpDocHadir(k, a, 'Penutupan')); if (id === 'vi') return blob(lpDocVI(k, a)); if (id === 'vii') return blob(lpDocVII(k, a)); return blob(lpDocVIII(k, a));
 }
 const lpHead = (k, a, first, W, judul2) => [].concat(k.sem(a), judul2.map((t, i) => k.title(t, i === 0 ? first : true)), [k.gap(160), k.fields([['Nama Perusahaan', lpCo()], ['Tanggal Audit', lpPeriode(a.TglMulai, a.TglSelesai)]], W)]);
 
@@ -326,6 +331,30 @@ function lpDocVIII(k, a) {
   ch.push(k.gap(160), k.tbl(kol, rows), k.gap(200), k.fields([['Jumlah Temuan Kritikal', String(c.Kritikal)], ['Jumlah Temuan Mayor', String(c.Mayor)], ['Jumlah Temuan Minor', String(c.Minor)]], 4200), k.gap(200),
     k.sign([['Lead Auditor', ld ? [ld] : [], [lpTglS(a.TglPenutupan || a.TglSelesai)].filter(Boolean)]], 9360));
   return k.dok(ch, { judul: 'Lampiran VIII — Formulir Rekapitulasi Ketidaksesuaian', footer: 'Lampiran VIII', land: true });
+}
+
+/* ---------- Lampiran III dan IV: Daftar hadir pertemuan (dengan kolom tanda tangan) ---------- */
+function lpDocHadir(k, a, jenis) {
+  const W = 9360, d = k.d, no = jenis === 'Pembukaan' ? 'III' : 'IV', p = (S.d.pertemuan || []).find(x => x.AuditID === a.ID && x.Jenis === jenis) || {}, ls = (S.d.kehadiran || []).filter(x => x.AuditID === a.ID && x.Jenis === jenis);
+  const kol = [600, 2650, 2250, 2350, 1510];
+  const ch = lpHead(k, a, true, W, ['LAMPIRAN ' + no + ' — DAFTAR HADIR PESERTA PERTEMUAN ' + jenis.toUpperCase() + ' AUDIT', 'PENERAPAN SISTEM MANAJEMEN KESELAMATAN PERTAMBANGAN']);
+  ch.push(k.fields([['Tanggal Pertemuan', p.Tanggal ? lpTgl(p.Tanggal) : '-'], ['Tempat', p.Tempat || '-']], W), k.gap(140));
+  const th = (t, i) => k.cell([k.para(t, { run: { bold: true }, p: { alignment: d.AlignmentType.CENTER } })], kol[i], { shading: { type: d.ShadingType.CLEAR, fill: 'D9D9D9', color: 'auto' }, verticalAlign: d.VerticalAlign.CENTER });
+  const ttd = x => {
+    try { const b = atob(String(x.TTD).split(',')[1] || ''), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return [new d.Paragraph({ alignment: d.AlignmentType.CENTER, spacing: { before: 40, after: 40 }, children: [new d.ImageRun({ type: 'png', data: u, transformation: { width: 108, height: 36 } })] })]; }
+    catch (e) { return [k.para('')]; }
+  };
+  const rows = [k.row(['No', 'Nama', 'Jabatan', 'Perusahaan', 'Tanda Tangan'].map(th), { tableHeader: true, cantSplit: true })];
+  ls.forEach((x, i) => rows.push(k.row([
+    k.cell([k.para(String(i + 1), { p: { alignment: d.AlignmentType.CENTER } })], kol[0], { verticalAlign: d.VerticalAlign.CENTER }),
+    k.cell([k.para(x.Nama || '')], kol[1], { verticalAlign: d.VerticalAlign.CENTER }),
+    k.cell([k.para(x.Jabatan || '')], kol[2], { verticalAlign: d.VerticalAlign.CENTER }),
+    k.cell([k.para(x.Perusahaan || '')], kol[3], { verticalAlign: d.VerticalAlign.CENTER }),
+    k.cell(x.TTD ? ttd(x) : [k.para('', { p: { spacing: { before: 220, after: 220 } } })], kol[4], { verticalAlign: d.VerticalAlign.CENTER })], { cantSplit: true })));
+  if (!ls.length) rows.push(k.row([k.cell([k.para('Belum ada peserta yang dicatat.', { run: { italics: true, color: '666666' } })], W, { columnSpan: 5 })]));
+  ch.push(k.tbl(kol, rows));
+  if (p.Catatan) ch.push(k.gap(160), k.para('Catatan: ' + p.Catatan, { run: { italics: true, size: 18 } }));
+  return k.dok(ch, { judul: 'Lampiran ' + no + ' — Daftar Hadir Pertemuan ' + jenis, footer: 'Lampiran ' + no, land: false });
 }
 
 /* ---------- Lampiran II: Formulir Rencana Tindak Lanjut Ketidaksesuaian Audit (landscape) ---------- */

@@ -695,6 +695,7 @@ function rJadwal() {
       (pen.length ? '<div class="table-wrap"><table class="t"><thead><tr><th>Nama</th><th>Peran</th><th>Elemen</th><th>Lokasi / Area</th><th></th></tr></thead><tbody>' + pen.map(p => '<tr><td><div class="b">' + esc(p.Nama || p.Email) + '</div><div class="muted sm">' + esc(p.Email) + '</div></td><td>' + esc(p.Peran) + '</td><td>' + (String(p.Elemen || '*') === '*' ? 'Semua' : esc(p.Elemen)) + '</td><td>' + esc(p.Lokasi || '-') + '</td><td style="text-align:right;white-space:nowrap">' + (canManage(a) && a.Status !== 'Disetujui' ? '<button class="iconbtn" data-id="' + esc(p.ID) + '" onclick="penModal(this.dataset.id)" aria-label="Ubah"><span class="ms">edit</span></button><button class="iconbtn" data-id="' + esc(p.ID) + '" onclick="delPen(this.dataset.id)" aria-label="Hapus"><span class="ms">delete</span></button>' : '') + '</td></tr>').join('') + '</tbody></table></div>' : '<div class="empty" style="padding:16px">Belum ada penugasan. Tambahkan Lead Auditor dan auditor beserta elemen yang dipegang.</div>') +
       '<div class="hint">Auditor hanya dapat menilai elemen yang ditugaskan kepadanya. Peran mengikuti Kepdirjen: Lead Auditor, Auditor, Pemandu, Pengamat, Tenaga Ahli.</div></div>';
   }
+  if (a && !isR('AUDITEE')) h += pertemuanCard(a);
   el.innerHTML = h + sampahCard();
 }
 async function hapusAuditById(id) {
@@ -1190,7 +1191,7 @@ function rLaporan() {
     ck(!draft, draft ? draft + ' temuan belum ditetapkan kategorinya' : 'Semua temuan sudah berkategori', 'Lead Auditor menetapkan kategori final.', !!draft) +
     ck(!open, open ? open + ' temuan belum Closed' : 'Semua temuan Closed', 'Tidak menghalangi pembuatan laporan; status tampil di Lampiran II.', !!open) +
     ck(pr.length + ks.length > 0, (pr.length + ks.length) + ' praktik baik', 'Bagian 5.1.1 laporan' + (ks.length ? ' (termasuk ' + ks.length + ' temuan kesesuaian otomatis).' : '.'), !(pr.length + ks.length)) +
-    ck(!!(buka && buka.Tanggal) && !!(tutup && tutup.Tanggal), 'Pertemuan pembukaan & penutupan', 'Lampiran III dan IV (daftar hadir: ' + hd('Pembukaan') + ' / ' + hd('Penutupan') + ').', !(buka && tutup)) +
+    ck(!!(buka && buka.Tanggal) && !!(tutup && tutup.Tanggal), 'Pertemuan pembukaan & penutupan', 'Lampiran III dan IV (daftar hadir: ' + hd('Pembukaan') + ' / ' + hd('Penutupan') + '). Isi di menu Jadwal & Penugasan.', !(buka && tutup)) +
     ck(rs.length > 0, rs.length + ' respon perusahaan', 'Lampiran VI.', !rs.length) + '</div>' +
     '<div class="card"><div class="sec-t">Tingkat pencapaian (5.2)</div><div class="num" style="font:800 40px var(--f-head);color:var(--navy)">' + f1(sk.total) + '%</div><div class="muted sm">Σ (persentase elemen × bobot) — dihitung dari nilai yang diisi auditor.</div><div class="mt16" style="margin-top:12px">' +
     sk.per.map(p => '<div class="flex between sm" style="padding:4px 0"><span>' + esc(p.kode) + '. ' + esc(p.nama) + ' <span class="muted">(' + f0(p.bobot * 100) + '%)</span></span><b class="num">' + f1(p.persen) + '%</b></div>').join('') + '</div></div></div>';
@@ -1219,10 +1220,9 @@ function rLaporan() {
     '<div class="flex wrap mt8" style="margin-top:10px" id="lpLinks">' + lnk(a.LaporanDocUrl, 'Buka draf (.docx)', 'open_in_new') + lnk(a.LaporanPdfUrl, 'Unduh PDF', 'download') + lnk(a.LaporanDocxUrl, 'Unduh Docx', 'download') + '</div><div id="lpMsg" class="muted sm mt8" style="margin-top:8px">' + (a.LaporanTS ? 'Terakhir dibuat ' + fmtDT(a.LaporanTS) : (inReview ? '' : 'Ubah status audit ke Review di menu Jadwal & Penugasan.')) + '</div></div>';
   /* editor isi laporan */
   const ro = roLap(a) && !isR('AUDITOR', 'AUDITEE'), edP = isR('LEAD', 'AUDITOR', 'ADMIN') && a.Status !== 'Disetujui', edL = !roLap(a);
-  const pm = j => { const p = pertOf(a.ID, j); return '<div class="card flat" style="background:var(--soft)"><div class="flex between"><b>Pertemuan ' + j.toLowerCase() + '</b>' + (edL ? '<button class="btn sm ghost" data-j="' + j + '" onclick="pertModal(this.dataset.j)"><span class="ms sm">edit</span>Ubah</button>' : '') + '</div><div class="muted sm mt8" style="margin-top:6px">' + (p && p.Tanggal ? fmtD(p.Tanggal) + ' · ' + esc(p.Tempat || '-') : 'Belum diisi') + '</div><div class="muted sm">Peserta tercatat: ' + hd(j) + '</div>' + (edL ? '<button class="btn sm ghost mt8" style="margin-top:6px" data-j="' + j + '" onclick="hadirModal(this.dataset.j)"><span class="ms sm">group_add</span>Daftar hadir</button>' : '') + '</div>'; };
-  h += '<div class="grid g2 mt16" style="margin-top:12px"><div class="card"><div class="flex between"><div class="sec-t" style="margin:0">Praktik baik (5.1.1)</div>' + (edP ? '<button class="btn sm primary" onclick="praktikModal()"><span class="ms sm">add</span>Tambah</button>' : '') + '</div><div class="rowlist mt8" style="margin-top:8px">' +
+  h += '<div class="mt16" style="margin-top:12px"><div class="card"><div class="flex between"><div class="sec-t" style="margin:0">Praktik baik (5.1.1)</div>' + (edP ? '<button class="btn sm primary" onclick="praktikModal()"><span class="ms sm">add</span>Tambah</button>' : '') + '</div><div class="rowlist mt8" style="margin-top:8px">' +
     (pr.length + ks.length ? ks.map(x => '<div class="card flat" style="background:var(--soft)"><div class="flex" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="chip ok">' + esc(x.no) + '</span><span class="chip info">' + (x.k.Level === 'subsub' ? 'Sub-sub elemen ' : 'Sub-elemen ') + esc(x.kode) + '</span><span class="muted sm">otomatis · nilai penuh · ' + (x.catatan ? 'dari catatan auditor' : 'dari rubrik') + '</span></div><div class="sm mt8" style="margin-top:6px">' + esc(x.uraian) + '</div></div>').join('') + pr.map(x => '<div class="card flat" style="background:var(--soft)"><div class="flex between"><span class="chip info">Sub-elemen ' + esc(x.Kode) + '</span>' + (edP ? '<button class="iconbtn" data-id="' + esc(x.ID) + '" onclick="delRow(\'Praktik_Baik\',this.dataset.id)" aria-label="Hapus"><span class="ms sm">delete</span></button>' : '') + '</div><div class="sm mt8" style="margin-top:6px">' + esc(x.Uraian) + '</div></div>').join('') : '<div class="muted sm">Belum ada praktik baik.</div>') + '</div></div>' +
-    '<div class="card"><div class="sec-t">Pertemuan & daftar hadir (Lampiran III–IV)</div><div class="rowlist">' + pm('Pembukaan') + pm('Penutupan') + '</div></div></div>' +
+    '</div>' +
     '<div class="card mt16" style="margin-top:12px"><div class="flex between"><div class="sec-t" style="margin:0">Respon perusahaan terhadap pelaksanaan audit (Lampiran VI)</div>' + (isR('LEAD', 'ADMIN', 'AUDITEE') && a.Status !== 'Disetujui' ? '<button class="btn sm primary" onclick="responModal()"><span class="ms sm">add</span>Tambah</button>' : '') + '</div><div class="rowlist mt8" style="margin-top:8px">' +
     (rs.length ? rs.map(x => '<div class="card flat" style="background:var(--soft)"><div class="sm">' + esc(x.Uraian) + '</div><div class="muted sm mt8" style="margin-top:4px">' + esc(x.Oleh) + ' · ' + fmtD(x.TS) + '</div></div>').join('') : '<div class="muted sm">Belum ada respon.</div>') + '</div></div>';
   el.innerHTML = h;
@@ -1257,12 +1257,56 @@ function pertModal(j) {
   const ov = openModal(mHead('Pertemuan ' + j.toLowerCase(), 'event') + '<div class="m-body"><div class="field"><label class="label">Tanggal</label><input class="input" type="date" id="ptT" value="' + esc(p.Tanggal || (j === 'Pembukaan' ? a.TglPembukaan : a.TglPenutupan) || '') + '"></div><div class="field"><label class="label">Tempat</label><input class="input" id="ptP" value="' + esc(p.Tempat || '') + '"></div><div class="field"><label class="label">Catatan</label><textarea class="textarea" id="ptC">' + esc(p.Catatan || '') + '</textarea></div></div><div class="m-foot"><button class="btn ghost" onclick="closeModal()">Batal</button><button class="btn primary" id="ptGo">Simpan</button></div>', { sm: true });
   $('#ptGo', ov).onclick = () => { save('Pertemuan', { ID: p.ID || uid(), AuditID: a.ID, Jenis: j, Tanggal: $('#ptT').value, Tempat: $('#ptP').value.trim(), Catatan: $('#ptC').value.trim() }); closeModal(); touch(); toast('Tersimpan.', 'ok'); };
 }
+/** Kartu Pertemuan pembukaan/penutupan beserta daftar hadir — kini berada di Jadwal & Penugasan. */
+function pertemuanCard(a) {
+  const ed = !roLap(a);
+  const pm = j => {
+    const p = pertOf(a.ID, j), ls = S.d.kehadiran.filter(x => x.AuditID === a.ID && x.Jenis === j), ttd = ls.filter(x => x.TTD).length;
+    return '<div class="card flat" style="background:var(--soft)"><div class="flex between"><b>Pertemuan ' + j.toLowerCase() + '</b>' + (ed ? '<button class="btn sm ghost" data-j="' + j + '" onclick="pertModal(this.dataset.j)"><span class="ms sm">edit</span>Ubah</button>' : '') + '</div>' +
+      '<div class="muted sm" style="margin-top:6px">' + (p && p.Tanggal ? fmtD(p.Tanggal) + ' · ' + esc(p.Tempat || '-') : 'Belum diisi') + '</div><div class="muted sm">Peserta tercatat: ' + ls.length + (ls.length ? ' · ' + ttd + ' sudah tanda tangan' : '') + '</div>' +
+      '<div class="flex wrap" style="gap:8px;margin-top:8px">' + (ed ? '<button class="btn sm ghost" data-j="' + j + '" onclick="hadirModal(this.dataset.j)"><span class="ms sm">group_add</span>Daftar hadir</button>' : '') +
+      (ls.length && typeof lpGo === 'function' ? '<button class="btn sm ghost" onclick="lpGo(\'' + (j === 'Pembukaan' ? 'iii' : 'iv') + '\', this)"><span class="ms sm">download</span>Unduh Word</button>' : '') + '</div></div>';
+  };
+  return '<div class="card mt16" style="margin-top:16px"><div class="sec-t">Pertemuan & daftar hadir (Lampiran III–IV)</div><div class="grid g2" style="gap:12px">' + pm('Pembukaan') + pm('Penutupan') + '</div></div>';
+}
+/** Kotak tanda tangan di dalam modal (jari, stylus, atau mouse). Hasilnya PNG kecil berlatar transparan. */
+function ttdPad(box, nama, onSave) {
+  box.hidden = false;
+  box.innerHTML = '<div class="ttd-card"><div class="b">Tanda tangan — ' + esc(nama) + '</div><div class="muted sm" style="margin-bottom:6px">Tanda tangan di kotak ini dengan jari, stylus, atau mouse.</div><canvas class="ttd-c" width="720" height="240"></canvas><div class="flex wrap" style="gap:8px;justify-content:flex-end;margin-top:8px"><button type="button" class="btn ghost sm" data-a="clr"><span class="ms sm">ink_eraser</span>Ulangi</button><button type="button" class="btn ghost sm" data-a="x">Batal</button><button type="button" class="btn primary sm" data-a="ok"><span class="ms sm">check</span>Simpan tanda tangan</button></div></div>';
+  const c = $('canvas', box), g = c.getContext('2d'); g.lineWidth = 3.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#111';
+  let down = false, ink = false, last = null;
+  const pos = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * c.width / r.width, y: (e.clientY - r.top) * c.height / r.height }; };
+  c.addEventListener('pointerdown', e => { down = true; ink = true; last = pos(e); try { c.setPointerCapture(e.pointerId); } catch (x) { /* abaikan */ } g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(last.x + .1, last.y + .1); g.stroke(); e.preventDefault(); });
+  c.addEventListener('pointermove', e => { if (!down) return; const q = pos(e); g.beginPath(); g.moveTo(last.x, last.y); g.lineTo(q.x, q.y); g.stroke(); last = q; e.preventDefault(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => c.addEventListener(n, () => { down = false; }));
+  $('[data-a=clr]', box).onclick = () => { g.clearRect(0, 0, c.width, c.height); ink = false; };
+  $('[data-a=x]', box).onclick = () => { box.hidden = true; box.innerHTML = ''; };
+  $('[data-a=ok]', box).onclick = () => {
+    if (!ink) { toast('Tanda tangan masih kosong.', 'warn'); return; }
+    let w = 360, h = 120, data = '';
+    for (let n = 0; n < 3; n++) { const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(c, 0, 0, w, h); data = o.toDataURL('image/png'); if (data.length <= 40000) break; w = Math.round(w * .7); h = Math.round(h * .7); }
+    if (data.length > 45000) { toast('Tanda tangan terlalu rumit. Ulangi dengan goresan lebih sederhana.', 'warn', 5000); return; }
+    box.hidden = true; box.innerHTML = ''; onSave(data);
+  };
+  box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
 function hadirModal(j) {
   const a = curAudit(), list = () => S.d.kehadiran.filter(x => x.AuditID === a.ID && x.Jenis === j);
-  const draw = () => { $('#hdL').innerHTML = list().length ? list().map(x => '<div class="flex between" style="padding:6px 0"><span class="sm"><b>' + esc(x.Nama) + '</b> · ' + esc(x.Jabatan || '-') + ' · ' + esc(x.Perusahaan || '-') + '</span><button class="iconbtn" data-id="' + esc(x.ID) + '" aria-label="Hapus"><span class="ms sm">close</span></button></div>').join('') : '<div class="muted sm">Belum ada peserta.</div>';
-    $$('#hdL button').forEach(b => b.onclick = () => { save('Kehadiran', { ID: b.dataset.id, AuditID: a.ID }, true); draw(); S.dirty.laporan = true; }); };
-  const ov = openModal(mHead('Daftar hadir pertemuan ' + j.toLowerCase(), 'groups') + '<div class="m-body"><div id="hdL"></div><div class="grid g2"><div class="field"><label class="label">Nama</label><input class="input" id="hdN"></div><div class="field"><label class="label">Jabatan</label><input class="input" id="hdJ"></div></div><div class="field"><label class="label">Perusahaan</label><input class="input" id="hdP" value="' + esc(P('NAMA_PERUSAHAAN')) + '"></div><button class="btn primary sm" id="hdAdd"><span class="ms sm">add</span>Tambah peserta</button></div><div class="m-foot"><button class="btn ghost" onclick="closeModal();touch()">Selesai</button></div>', { wide: true });
-  $('#hdAdd', ov).onclick = () => { const n = $('#hdN').value.trim(); if (!n) { toast('Nama wajib diisi.', 'err'); return; } save('Kehadiran', { ID: uid(), AuditID: a.ID, Jenis: j, Nama: n, Jabatan: $('#hdJ').value.trim(), Perusahaan: $('#hdP').value.trim() }); $('#hdN').value = ''; $('#hdJ').value = ''; draw(); S.dirty.laporan = true; $('#hdN').focus(); };
+  const refresh = () => { S.dirty.laporan = true; S.dirty.jadwal = true; if (S.page === 'jadwal' && typeof rJadwal === 'function') rJadwal(); };
+  const perus = () => { const o = {}, r = []; S.d.kehadiran.forEach(x => { const v = String(x.Perusahaan || '').trim(); if (v && !o[lc(v)]) { o[lc(v)] = 1; r.push(v); } }); return r; };
+  const sign = id => { const x = S.d.kehadiran.find(r => r.ID === id); if (!x) return; ttdPad($('#hdPad'), x.Nama, data => { save('Kehadiran', { ID: id, AuditID: a.ID, TTD: data }); draw(); refresh(); toast('Tanda tangan tersimpan.', 'ok'); }); };
+  const draw = () => {
+    const ls = list();
+    $('#hdL').innerHTML = ls.length ? '<div class="table-wrap"><table class="t"><thead><tr><th>No</th><th>Nama</th><th>Jabatan</th><th>Perusahaan</th><th>Tanda tangan</th><th></th></tr></thead><tbody>' + ls.map((x, i) => '<tr><td>' + (i + 1) + '</td><td><b>' + esc(x.Nama) + '</b></td><td>' + esc(x.Jabatan || '-') + '</td><td>' + esc(x.Perusahaan || '-') + '</td><td>' + (x.TTD ? '<img class="ttd-img" src="' + esc(x.TTD) + '" alt="Tanda tangan ' + esc(x.Nama) + '"> <button type="button" class="iconbtn" data-ttd="' + esc(x.ID) + '" aria-label="Ulangi tanda tangan"><span class="ms sm">edit</span></button>' : '<button type="button" class="btn sm ghost" data-ttd="' + esc(x.ID) + '"><span class="ms sm">draw</span>Tanda tangan</button>') + '</td><td><button type="button" class="iconbtn" data-id="' + esc(x.ID) + '" aria-label="Hapus"><span class="ms sm">close</span></button></td></tr>').join('') + '</tbody></table></div>' : '<div class="muted sm">Belum ada peserta.</div>';
+    $$('#hdL button[data-id]').forEach(b => b.onclick = () => { save('Kehadiran', { ID: b.dataset.id, AuditID: a.ID }, true); draw(); refresh(); });
+    $$('#hdL button[data-ttd]').forEach(b => b.onclick = () => sign(b.dataset.ttd));
+  };
+  const ov = openModal(mHead('Daftar hadir pertemuan ' + j.toLowerCase(), 'groups') + '<div class="m-body"><div id="hdL"></div><div id="hdPad" hidden></div><div class="sec-t" style="margin-top:14px">Tambah peserta</div><div class="grid g2"><div class="field"><label class="label">Nama</label><input class="input" id="hdN" autocomplete="off"></div><div class="field"><label class="label">Jabatan</label><input class="input" id="hdJ" autocomplete="off"></div></div><div class="field"><label class="label">Perusahaan</label><input class="input" id="hdP" list="dlPerus" placeholder="Isi nama perusahaan peserta" autocomplete="off"><datalist id="dlPerus">' + perus().map(v => '<option value="' + esc(v) + '">').join('') + '</datalist></div><label class="flex" style="gap:8px;align-items:center;margin:4px 0 10px"><input type="checkbox" id="hdAuto" checked> <span class="sm">Langsung minta tanda tangan setelah menambah peserta</span></label><button class="btn primary sm" id="hdAdd"><span class="ms sm">add</span>Tambah peserta</button></div><div class="m-foot"><button class="btn ghost" onclick="closeModal();touch()">Selesai</button></div>', { wide: true });
+  $('#hdAdd', ov).onclick = () => {
+    const n = $('#hdN').value.trim(); if (!n) { toast('Nama wajib diisi.', 'err'); return; }
+    const id = uid(); save('Kehadiran', { ID: id, AuditID: a.ID, Jenis: j, Nama: n, Jabatan: $('#hdJ').value.trim(), Perusahaan: $('#hdP').value.trim(), TTD: '' });
+    $('#hdN').value = ''; $('#hdJ').value = ''; draw(); refresh(); if ($('#hdAuto').checked) sign(id); else $('#hdN').focus();
+  };
   draw();
 }
 
