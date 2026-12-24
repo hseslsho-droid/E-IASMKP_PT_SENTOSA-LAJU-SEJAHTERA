@@ -270,6 +270,21 @@ async function pollVer() {
 function sessionExpired() { toast('Sesi berakhir. Masuk kembali — perubahan lokal tetap aman.', 'warn', 5000); S.token = null; TOK.del(); showLogin(); }
 
 /* ----------------------------- Navigasi SPA ----------------------------- */
+/** Kode temuan: nomor NC per sub-elemen dan kategori (NC-MNR-01, NC-MYR-01, NC-KRT-01), sama dengan Lampiran VII/VIII dan laporan.
+ *  Draf yang belum berkategori tampil DRF-nnn, OFI tampil OFI-nnn (nomor urut internal HP-nnn tetap dipakai sebagai dasar urutan). */
+const NC_KODE = { Kritikal: 'KRT', Mayor: 'MYR', Minor: 'MNR' }, NC_RANK = { Kritikal: 0, Mayor: 1, Minor: 2 }, NC_ROM = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10 };
+function ncCmp(a, b) { const pa = String(a).split('.'), pb = String(b).split('.'); for (let i = 0; i < Math.max(pa.length, pb.length); i++) { const x = i === 0 ? (NC_ROM[pa[0]] || 0) : Number(pa[i] || 0), y = i === 0 ? (NC_ROM[pb[0]] || 0) : Number(pb[i] || 0); if (x !== y) return x - y; } return 0; }
+function ncPeta(aid) {
+  const m = {}, gs = [], cnt = {};
+  S.d.temuan.forEach(t => { if (t.AuditID !== aid || NC_RANK[t.Kategori] === undefined) return; const key = subOf(t.Kode) + '|' + t.Kategori; if (!(key in m)) { m[key] = ''; gs.push({ key, sub: subOf(t.Kode), kat: t.Kategori }); } });
+  gs.sort((x, y) => ncCmp(x.sub, y.sub) || NC_RANK[x.kat] - NC_RANK[y.kat]).forEach(g => { cnt[g.kat] = (cnt[g.kat] || 0) + 1; m[g.key] = 'NC-' + NC_KODE[g.kat] + '-' + String(cnt[g.kat]).padStart(2, '0'); });
+  return m;
+}
+function ncKode(t) {
+  if (!t) return ''; const tail = String(t.Nomor || '').match(/(\d+)$/), seq = tail ? tail[1].padStart(3, '0') : '000';
+  if (!t.Kategori) return 'DRF-' + seq; if (t.Kategori === 'OFI') return 'OFI-' + seq;
+  return ncPeta(t.AuditID)[subOf(t.Kode) + '|' + t.Kategori] || String(t.Nomor || '');
+}
 const NAV = [
   ['dashboard', 'Dashboard', 'grid_view', ['ADMIN', 'LEAD', 'AUDITOR', 'AUDITEE', 'PJO']],
   ['jadwal', 'Jadwal & Penugasan', 'event_available', ['ADMIN', 'LEAD', 'AUDITOR', 'PJO']],
@@ -282,9 +297,33 @@ const NAV = [
   ['master', 'Master Data SMKP', 'database', ['ADMIN', 'LEAD', 'AUDITOR', 'PJO']],
   ['users', 'Manajemen Pengguna', 'manage_accounts', ['ADMIN']]
 ];
+/* ---------------- Bilah fitur (menu cepat di bawah) & menu tampilan ---------------- */
+const FB_PREF = [['dashboard', 'Beranda', 'home'], ['checklist', 'Penilaian', 'fact_check'], ['temuan', 'Temuan', 'warning'], ['laporan', 'Laporan', 'description']];
+function fbarOn() { return document.documentElement.classList.contains('fbar-on'); }
+function renderFbar() {
+  const bar = $('#fbar'); if (!bar) return; const ok = id => NAV.some(n => n[0] === id && n[3].indexOf(role()) > -1), items = FB_PREF.filter(x => ok(x[0]));
+  if (items.length < 4) NAV.filter(n => n[3].indexOf(role()) > -1 && !items.some(x => x[0] === n[0])).slice(0, 4 - items.length).forEach(n => items.push([n[0], n[1].split(' ')[0], n[2]]));
+  bar.innerHTML = items.map(x => '<button type="button" data-pg="' + x[0] + '"><span class="ic"><span class="ms">' + x[2] + '</span></span><span class="lb">' + esc(x[1]) + '</span></button>').join('') + '<button type="button" id="fbMenu"><span class="ic"><span class="ms">apps</span></span><span class="lb">Menu</span></button>';
+  $$('#fbar button[data-pg]').forEach(b => b.onclick = () => go(b.dataset.pg)); $('#fbMenu').onclick = menuSheet; fbarActive();
+}
+function fbarActive() { $$('#fbar button[data-pg]').forEach(b => b.classList.toggle('on', b.dataset.pg === S.page)); }
+function setAccent(v) { document.documentElement.dataset.accent = v; try { localStorage.setItem('iasmkp_accent', v); } catch (e) { /* abaikan */ } const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = v === 'teal' ? '#14546B' : '#8F1D25'; }
+function menuSheet() {
+  const nav = NAV.filter(n => n[3].indexOf(role()) > -1), d = document.documentElement;
+  const lab = () => ({ acc: d.dataset.accent === 'maroon' ? 'Maroon' : 'Teal laut', dark: d.dataset.theme === 'dark' ? 'Gelap' : 'Terang', fb: fbarOn() ? 'Tampil' : 'Sembunyi' });
+  const ov = openModal(mHead('Menu', 'apps') + '<div class="m-body"><div class="menu-grid">' + nav.map(n => '<button type="button" class="menu-tile" data-pg="' + n[0] + '"><span class="ms">' + n[2] + '</span><span>' + esc(n[1]) + '</span></button>').join('') + '</div>' +
+    '<div class="sec-t" style="margin-top:16px">Tampilan</div><div class="flex wrap" style="gap:8px"><button type="button" class="btn ghost sm" id="mnAcc"></button><button type="button" class="btn ghost sm" id="mnDark"></button><button type="button" class="btn ghost sm" id="mnFb"></button></div></div>', { wide: true });
+  const paint = () => { const l = lab(); $('#mnAcc', ov).innerHTML = '<span class="ms sm">palette</span>Warna: ' + l.acc; $('#mnDark', ov).innerHTML = '<span class="ms sm">dark_mode</span>Mode: ' + l.dark; $('#mnFb', ov).innerHTML = '<span class="ms sm">dock_to_bottom</span>Bilah fitur: ' + l.fb; };
+  $$('.menu-tile', ov).forEach(b => b.onclick = () => { const pg = b.dataset.pg; closeModal(); go(pg); });
+  $('#mnAcc', ov).onclick = () => { setAccent(d.dataset.accent === 'maroon' ? 'teal' : 'maroon'); paint(); };
+  $('#mnDark', ov).onclick = () => { const bt = $('#btnTheme'); if (bt) bt.click(); paint(); };
+  $('#mnFb', ov).onclick = () => { d.classList.toggle('fbar-on'); try { localStorage.setItem('iasmkp_fbar', fbarOn() ? '1' : '0'); } catch (e) { /* abaikan */ } paint(); };
+  paint();
+}
 function renderNav() {
   $('#nav').innerHTML = NAV.filter(n => n[3].indexOf(role()) > -1).map(n =>
     '<a data-pg="' + n[0] + '" tabindex="0" role="link"><span class="ms">' + n[2] + '</span><span class="truncate">' + n[1] + '</span>' + (n[0] === 'pica' ? picaBadge() : '') + '</a>').join('');
+  renderFbar();
 }
 function picaBadge() { const n = overduePica().length; return n ? '<span class="badge">' + n + '</span>' : ''; }
 const REND = { dashboard: () => rDashboard(), jadwal: () => rJadwal(), checklist: () => rChecklist(), temuan: () => rTemuan(), pica: () => rPica(), laporan: () => rLaporan(), ringkasan: () => rRingkasan(), lampiran: () => rLampiran(), master: () => rMaster(), users: () => rUsers() };
@@ -301,7 +340,7 @@ function go(pg) {
 }
 function renderAll() { renderNav(); renderAuditSel(); S.dirty = {}; go(S.page || 'dashboard'); }
 /** Tandai semua halaman kotor, render halaman aktif segera. */
-function touch() { S.dirty = {}; S.dirty[S.page] = true; go(S.page); renderNav(); $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.pg === S.page)); snapSoon(); }
+function touch() { S.dirty = {}; S.dirty[S.page] = true; go(S.page); renderNav(); $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.pg === S.page)); fbarActive(); snapSoon(); }
 const openNav = () => { $('#sidebar').classList.add('open'); $('#scrim').hidden = false; };
 const closeNav = () => { $('#sidebar').classList.remove('open'); $('#scrim').hidden = true; };
 function renderAuditSel() {
@@ -619,7 +658,7 @@ function rDashboard() {
   // Aktivitas
   let acts = [];
   if (S.d.logs && S.d.logs.length) acts = S.d.logs.slice(0, 7).map(l => ({ ic: 'history', t: esc(l.Aksi.replace(/_/g, ' ')), s: esc(l.Email) + ' · ' + esc(l.Objek), ts: l.TS }));
-  else acts = S.d.temuan.filter(t => t.AuditID === a.ID).sort((x, y) => String(y.TS).localeCompare(String(x.TS))).slice(0, 6).map(t => ({ ic: 'warning', t: esc(t.Nomor) + ' · ' + esc(t.Kategori || 'Draft'), s: esc(String(t.Uraian).slice(0, 80)), ts: t.TS }));
+  else acts = S.d.temuan.filter(t => t.AuditID === a.ID).sort((x, y) => String(y.TS).localeCompare(String(x.TS))).slice(0, 6).map(t => ({ ic: 'warning', t: esc(ncKode(t)) + ' · ' + esc(t.Kategori || 'Draft'), s: esc(String(t.Uraian).slice(0, 80)), ts: t.TS }));
   h += '<div class="card"><div class="card-h"><h3 class="flex"><span class="ms" style="color:var(--blue)">history</span>Aktivitas Terbaru</h3></div><div class="rowlist">' + (acts.length ? acts.map(x => '<div class="act"><span class="ico"><span class="ms sm">' + x.ic + '</span></span><div class="grow"><div class="b sm">' + x.t + '</div><div class="muted sm clamp2">' + x.s + '</div><div class="muted" style="font-size:11px">' + fmtDT(x.ts) + '</div></div></div>').join('') : '<div class="empty" style="padding:16px">Belum ada aktivitas.</div>') + '</div>' +
     '<div class="sec-t mt16" style="margin-top:16px">Aksi cepat</div><div class="rowlist">' +
     (canTemuan() ? '<button class="btn primary block" onclick="go(\'checklist\')"><span class="ms">play_circle</span>Lanjutkan checklist</button><button class="btn warn block" onclick="temuanModal()"><span class="ms">add_alert</span>Catat temuan ketidaksesuaian</button>' : '') +
@@ -640,7 +679,7 @@ async function downloadFormulir() {
     const pica = S.d.temuan.filter(t => t.AuditID === a.ID && t.Kategori && t.Kategori !== 'OFI' && t.Status !== 'Draft').map(t => {
       const ps = S.d.pica.filter(p => p.TemuanID === t.ID), j = f => ps.map(p => p[f]).filter(Boolean).join('\n');
       const tg = ps.map(p => p.Target).filter(Boolean).sort().pop() || '';
-      return { nomor: t.Nomor || ('HP ' + t.Kode), uraian: t.Uraian, akar: t.AkarMasalah, koreksi: j('Koreksi') + (ps.some(p => p.Korektif) ? '\n' + j('Korektif') : ''), pic: ps.map(p => p.PIC).filter(Boolean).filter((v, i, r) => r.indexOf(v) === i).join('\n'), target: String(tg).slice(0, 10), status: t.Status === 'Closed' ? 'Closed' : 'Open' };
+      return { nomor: ncKode(t), uraian: t.Uraian, akar: t.AkarMasalah, koreksi: j('Koreksi') + (ps.some(p => p.Korektif) ? '\n' + j('Korektif') : ''), pic: ps.map(p => p.PIC).filter(Boolean).filter((v, i, r) => r.indexOf(v) === i).join('\n'), target: String(tg).slice(0, 10), status: t.Status === 'Closed' ? 'Closed' : 'Open' };
     });
     const out = await Formulir.build(window.JSZip, await tr.arrayBuffer(), { nilai, maks, pica });
     const u = URL.createObjectURL(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), l = document.createElement('a');
@@ -660,7 +699,7 @@ async function downloadFormulir() {
     const pica = S.d.temuan.filter(t => t.AuditID === a.ID && t.Kategori && t.Kategori !== 'OFI' && t.Status !== 'Draft').sort((x, y) => String(x.Nomor).localeCompare(String(y.Nomor), 'id', { numeric: true })).map(t => {
       const ps = S.d.pica.filter(p => p.TemuanID === t.ID), j = f => ps.map(p => p[f]).filter(Boolean).join('\n');
       const tg = ps.map(p => p.Target).filter(Boolean).sort().pop() || t.Tenggat || '';
-      return { nomor: t.Nomor || ('HP ' + t.Kode), uraian: t.Uraian, akar: t.AkarMasalah, koreksi: [j('Koreksi'), j('Korektif')].filter(Boolean).join('\n'), pic: j('PIC'), target: String(tg).slice(0, 10), status: t.Status === 'Closed' ? 'Closed' : 'Open' };
+      return { nomor: ncKode(t), uraian: t.Uraian, akar: t.AkarMasalah, koreksi: [j('Koreksi'), j('Korektif')].filter(Boolean).join('\n'), pic: j('PIC'), target: String(tg).slice(0, 10), status: t.Status === 'Closed' ? 'Closed' : 'Open' };
     });
     const bin = await window.Formulir.build(window.JSZip, await r.arrayBuffer(), { nilai: nil, maks, pica });
     const u = URL.createObjectURL(new Blob([bin], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), l = document.createElement('a');
@@ -798,7 +837,7 @@ function naModal(kode, set) {
 /** Daftar temuan yang sudah dicatat pada satu butir — tampil di Checklist agar nilai ditetapkan dengan gambaran lengkap. */
 function temuanButirHtml(aid, kode) {
   const ts = S.d.temuan.filter(t => t.AuditID === aid && t.Kode === kode); if (!ts.length) return '';
-  return '<div class="detail" style="margin-top:10px;background:var(--soft)"><div class="sm b" style="margin-bottom:6px"><span class="ms sm">warning</span> ' + ts.length + ' temuan pada butir ini</div>' + ts.map(t => '<div class="click" style="padding:6px 0;border-top:1px solid var(--line,#e3e7f0);cursor:pointer" data-id="' + esc(t.ID) + '" onclick="openTemuan(this.dataset.id)"><div class="flex wrap"><span class="chip ' + (KAT[t.Kategori] || 'mute') + '">' + esc(t.Kategori || 'Draft') + '</span><b class="sm">' + esc(t.Nomor) + '</b><span class="sm muted">' + esc(nLok(t.Lokasi) || 'lokasi belum diisi') + (t.Departemen ? ' · ' + esc(t.Departemen) : '') + '</span></div><div class="sm" style="margin-top:2px">' + esc(String(t.Uraian || '').slice(0, 160)) + (String(t.Uraian || '').length > 160 ? '…' : '') + '</div></div>').join('') + '</div>';
+  return '<div class="detail" style="margin-top:10px;background:var(--soft)"><div class="sm b" style="margin-bottom:6px"><span class="ms sm">warning</span> ' + ts.length + ' temuan pada butir ini</div>' + ts.map(t => '<div class="click" style="padding:6px 0;border-top:1px solid var(--line,#e3e7f0);cursor:pointer" data-id="' + esc(t.ID) + '" onclick="openTemuan(this.dataset.id)"><div class="flex wrap"><span class="chip ' + (KAT[t.Kategori] || 'mute') + '">' + esc(t.Kategori || 'Draft') + '</span><b class="sm">' + esc(ncKode(t)) + '</b><span class="sm muted">' + esc(nLok(t.Lokasi) || 'lokasi belum diisi') + (t.Departemen ? ' · ' + esc(t.Departemen) : '') + '</span></div><div class="sm" style="margin-top:2px">' + esc(String(t.Uraian || '').slice(0, 160)) + (String(t.Uraian || '').length > 160 ? '…' : '') + '</div></div>').join('') + '</div>';
 }
 function rowHtml(k, child) {
   const a = curAudit(), v = nilaiOf(a.ID)[k.Kode], val = v && v.n !== '' && v.n !== undefined ? v.n : '', can = canScore(a.ID, k.Kode), open = S.openRows[k.Kode];
@@ -886,7 +925,7 @@ function afterScore(kode) {
   S.dirty = { checklist: false };           // halaman lain dihitung ulang saat dibuka
   const k = krMap()[kode], row = document.getElementById('row-' + kode); if (row) row.outerHTML = rowHtml(k, !!k.Induk);
   const s = krMap()[subOf(kode)], sh = document.getElementById('sh-' + subOf(kode)); if (sh && s) { sh.innerHTML = subHead(s) + '<span class="ms">expand_more</span>'; sh.parentElement.classList.toggle('low', /Mayor/.test(sh.innerHTML)); }
-  paintTicker(); if ($('#clBar')) paintClBar(); renderNav(); $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.pg === S.page));
+  paintTicker(); if ($('#clBar')) paintClBar(); renderNav(); $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.pg === S.page)); fbarActive();
   const pill = $('.elpill.on'); const sk = hitungSkor(S.audit).per.find(x => x.kode === S.el); if (pill && sk) pill.firstElementChild.outerHTML = sk.terisi < sk.butir ? '<span class="dot"></span>' : '<span class="ms sm">check</span>';
 }
 function setScore(kode, v) {
@@ -975,11 +1014,11 @@ function paintTemuanList() {
     if (f.kat === 'Draft' ? t.Kategori : (f.kat && t.Kategori !== f.kat)) return false;
     if (f.dep && (f.dep === '__none' ? nDept(t.Departemen) : nDept(t.Departemen) !== f.dep)) return false; if (f.el && rootOf(t.Kode) !== f.el) return false; if (f.lok && t.Lokasi !== f.lok) return false;
     if (f.st) { const over = t.Tenggat && daysTo(t.Tenggat) < 0 && t.Status !== 'Closed'; if (f.st === 'Overdue' ? !over : t.Status !== f.st) return false; }
-    if (q && (t.Nomor + ' ' + t.Kode + ' ' + kriNama(t.Kode) + ' ' + t.Uraian + ' ' + t.Lokasi + ' ' + t.Departemen).toLowerCase().indexOf(q) < 0) return false; return true;
+    if (q && (ncKode(t) + ' ' + t.Nomor + ' ' + t.Kode + ' ' + kriNama(t.Kode) + ' ' + t.Uraian + ' ' + t.Lokasi + ' ' + t.Departemen).toLowerCase().indexOf(q) < 0) return false; return true;
   }).sort((x, y) => String(y.TS).localeCompare(String(x.TS)));
   if (!list.length) { $('#tList').innerHTML = emptyBox('inbox', 'Tidak ada temuan', S.d.temuan.some(t => t.AuditID === a.ID) ? 'Ubah filter pencarian.' : isR('AUDITEE') ? hintAuditee() : 'Temuan baru dicatat dari checklist atau tombol “Catat temuan baru”.'); return; }
-  const rows = list.map(t => '<tr class="click" data-id="' + esc(t.ID) + '" onclick="openTemuan(this.dataset.id)"><td><div class="b">' + esc(t.Nomor) + '</div><div class="muted sm">' + fmtD(t.TglTemuan) + '</div></td><td style="max-width:220px"><div class="b" style="color:var(--blue)">' + esc(t.Kode) + '</div><div class="sm clamp2">' + esc(kriNama(t.Kode)) + '</div><div class="muted sm truncate"><span class="ms sm">location_on</span>' + esc(t.Lokasi || '-') + '</div></td><td style="max-width:300px"><div class="clamp2">' + esc(t.Uraian) + '</div>' + (t.Departemen ? '<div class="muted sm">Dept: ' + esc(t.Departemen) + '</div>' : '') + '</td><td>' + katChip(t.Kategori, t.KategoriUsulan) + '</td><td>' + temuanStatusChip(t) + (t.Tenggat && t.Kategori !== 'OFI' ? '<div class="muted sm mt8">Tenggat ' + fmtD(t.Tenggat) + '</div>' : '') + '</td><td><span class="ms muted">chevron_right</span></td></tr>').join('');
-  const cards = list.map(t => '<div class="card" data-id="' + esc(t.ID) + '" onclick="openTemuan(this.dataset.id)" style="cursor:pointer;margin-bottom:8px"><div class="flex between wrap"><b>' + esc(t.Nomor) + '</b>' + katChip(t.Kategori, t.KategoriUsulan) + '</div><div class="muted sm mt8"><b style="color:var(--blue)">' + esc(t.Kode) + '</b> · ' + esc(kriNama(t.Kode)) + '</div><div class="clamp2 mt8" style="margin-top:6px">' + esc(t.Uraian) + '</div><div class="flex between wrap mt8"><span class="muted sm"><span class="ms sm">location_on</span>' + esc(t.Lokasi || '-') + '</span>' + temuanStatusChip(t) + '</div></div>').join('');
+  const rows = list.map(t => '<tr class="click" data-id="' + esc(t.ID) + '" onclick="openTemuan(this.dataset.id)"><td><div class="b">' + esc(ncKode(t)) + '</div><div class="muted sm">' + fmtD(t.TglTemuan) + '</div></td><td style="max-width:220px"><div class="b" style="color:var(--blue)">' + esc(t.Kode) + '</div><div class="sm clamp2">' + esc(kriNama(t.Kode)) + '</div><div class="muted sm truncate"><span class="ms sm">location_on</span>' + esc(t.Lokasi || '-') + '</div></td><td style="max-width:300px"><div class="clamp2">' + esc(t.Uraian) + '</div>' + (t.Departemen ? '<div class="muted sm">Dept: ' + esc(t.Departemen) + '</div>' : '') + '</td><td>' + katChip(t.Kategori, t.KategoriUsulan) + '</td><td>' + temuanStatusChip(t) + (t.Tenggat && t.Kategori !== 'OFI' ? '<div class="muted sm mt8">Tenggat ' + fmtD(t.Tenggat) + '</div>' : '') + '</td><td><span class="ms muted">chevron_right</span></td></tr>').join('');
+  const cards = list.map(t => '<div class="card" data-id="' + esc(t.ID) + '" onclick="openTemuan(this.dataset.id)" style="cursor:pointer;margin-bottom:8px"><div class="flex between wrap"><b>' + esc(ncKode(t)) + '</b>' + katChip(t.Kategori, t.KategoriUsulan) + '</div><div class="muted sm mt8"><b style="color:var(--blue)">' + esc(t.Kode) + '</b> · ' + esc(kriNama(t.Kode)) + '</div><div class="clamp2 mt8" style="margin-top:6px">' + esc(t.Uraian) + '</div><div class="flex between wrap mt8"><span class="muted sm"><span class="ms sm">location_on</span>' + esc(t.Lokasi || '-') + '</span>' + temuanStatusChip(t) + '</div></div>').join('');
   $('#tList').innerHTML = '<div class="only-desk table-wrap"><table class="t"><thead><tr><th>No. Temuan</th><th>Kriteria & Lokasi</th><th>Uraian</th><th>Kategori</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="only-mob">' + cards + '</div><div class="muted sm mt8" style="margin-top:8px">Menampilkan ' + list.length + ' temuan</div>';
 }
 function temuanForm(t, ro) {
@@ -998,7 +1037,7 @@ function openTemuan(id) {
   if (isR('LEAD') && !locked) kat = '<div class="card flat" style="background:var(--soft)"><div class="sec-t">Penetapan kategori (Lead Auditor)</div><div class="muted sm">Usulan sistem: <b style="color:var(--text)">' + esc(us.kategori) + '</b> — ' + esc(us.alasan) + '. Kritikal dipilih manual (potensi fatality).</div><div class="flex wrap mt8" style="margin-top:8px">' + ['Kritikal', 'Mayor', 'Minor', 'OFI'].map(k => '<button class="btn sm ' + (t.Kategori === k ? KAT[k] === 'crit' ? 'danger' : KAT[k] === 'maj' ? 'orange' : 'primary' : 'ghost') + '" data-id="' + esc(id) + '" data-k="' + k + '" onclick="setKategori(this.dataset.id,this.dataset.k)">' + k + '</button>').join('') + '</div></div>';
   else kat = '<div class="flex wrap">' + katChip(t.Kategori, t.KategoriUsulan) + temuanStatusChip(t) + '</div>';
   const pica = S.d.pica.filter(p => p.TemuanID === id);
-  const html = '<div class="m-head"><h3 class="flex"><span class="chip ' + (KAT[t.Kategori] || '') + '">' + esc(t.Kategori || 'Draft') + '</span>' + esc(t.Nomor) + '</h3><button class="iconbtn" onclick="closeModal()" aria-label="Tutup"><span class="ms">close</span></button></div><div class="m-body">' +
+  const html = '<div class="m-head"><h3 class="flex"><span class="chip ' + (KAT[t.Kategori] || '') + '">' + esc(t.Kategori || 'Draft') + '</span>' + esc(ncKode(t)) + '</h3><button class="iconbtn" onclick="closeModal()" aria-label="Tutup"><span class="ms">close</span></button></div><div class="m-body">' +
     '<div class="card flat" style="background:var(--soft)"><div class="sec-t">Kriteria SMKP · Elemen ' + esc(rootOf(t.Kode)) + '</div><div class="b"><span style="color:var(--blue)">' + esc(t.Kode) + '</span> — ' + esc(kriNama(t.Kode)) + '</div><div class="muted sm mt8">Temuan ' + fmtD(t.TglTemuan) + ' · oleh ' + esc(t.Oleh) + (t.Kategori && t.Kategori !== 'OFI' ? (t.Tenggat ? ' · tenggat ' + fmtD(t.Tenggat) : ' · <b style="color:var(--crit)">tenggat belum ditetapkan</b>') : '') + '</div></div>' + kat + temuanForm(t, ro) +
     '<div><div class="sec-t">Bukti visual lapangan</div>' + evidenceHtml({ auditId: t.AuditID, temuanId: id, kode: t.Kode }, !ro || isR('LEAD', 'AUDITOR')) + '</div>' +
     (t.Kategori !== 'OFI' ? '<div><div class="flex between"><div class="sec-t" style="margin:0">Tindak lanjut (PICA)</div>' + picaAddBtn(t) + '</div><div class="rowlist mt8" style="margin-top:8px">' + (pica.length ? pica.map(p => picaRowHtml(p, t)).join('') : '<div class="muted sm">Belum ada tindakan koreksi/korektif.</div>') + '</div></div>' : '') +
@@ -1071,7 +1110,7 @@ function temuanModal(opt) {
     if (kat && isR('LEAD')) setKategori(rec.ID, kat);
     files.forEach(f => uploadEvidence(f, { auditId: a.ID, temuanId: rec.ID, kode: k }));
     if (opt.catatanId && typeof clKonversi === 'function') clKonversi(opt.catatanId, rec.ID);
-    closeModal(); touch(); toast('Temuan ' + rec.Nomor + (opt.catatanId ? ' dibuat dari catatan lapangan.' : ' dicatat.'), 'ok'); if (S.page !== 'temuan' && S.page !== 'checklist') go('temuan');
+    closeModal(); touch(); toast('Temuan ' + ncKode(rec) + (opt.catatanId ? ' dibuat dari catatan lapangan.' : ' dicatat.'), 'ok'); if (S.page !== 'temuan' && S.page !== 'checklist') go('temuan');
   };
 }
 
@@ -1121,7 +1160,7 @@ function picaModal(tid, pid) {
   const info = aprv
     ? '<div class="banner info"><span class="ms">task_alt</span><div><b>Tahap 2 — Pelaksanaan</b><span class="sm">' + (kunci ? 'Rencana di bawah sudah tercantum dalam laporan yang disetujui dan tidak dapat diubah. ' : 'Rencana belum lengkap — lengkapi dahulu. ') + 'Unggah bukti pelaksanaan, lalu ajukan ke auditor untuk diverifikasi.</span></div></div>'
     : '<div class="banner info"><span class="ms">edit_note</span><div><b>Tahap 1 — Rencana tindak lanjut</b><span class="sm">Rencana ini akan dicantumkan dalam laporan audit. Bukti pelaksanaan diunggah nanti, setelah laporan disetujui.</span></div></div>';
-  const ov = openModal(mHead((aprv ? 'Pelaksanaan tindak lanjut — ' : 'Rencana tindak lanjut — ') + t.Nomor, 'assignment_turned_in') + '<div class="m-body"><div class="card flat" style="background:var(--soft)"><div class="b sm">' + esc(t.Kode) + ' · ' + esc(kriNama(t.Kode)) + '</div><div class="sm mt8" style="margin-top:6px">' + esc(t.Uraian) + '</div></div>' + akarBlok(t) + info +
+  const ov = openModal(mHead((aprv ? 'Pelaksanaan tindak lanjut — ' : 'Rencana tindak lanjut — ') + ncKode(t), 'assignment_turned_in') + '<div class="m-body"><div class="card flat" style="background:var(--soft)"><div class="b sm">' + esc(t.Kode) + ' · ' + esc(kriNama(t.Kode)) + '</div><div class="sm mt8" style="margin-top:6px">' + esc(t.Uraian) + '</div></div>' + akarBlok(t) + info +
     (p.Status === 'Ditolak' && p.CatatanVerif ? '<div class="banner crit"><span class="ms">replay</span><div><b>Ditolak auditor</b><span class="sm">' + esc(p.CatatanVerif) + '</span></div></div>' : '') +
     '<div class="field"><label class="label">Tindakan koreksi langsung (correction) *</label><textarea class="textarea" id="pcK"' + dis + ' placeholder="Tindakan segera memperbaiki kondisi di lokasi…">' + esc(p.Koreksi || '') + '</textarea></div>' +
     '<div class="field"><label class="label">Tindakan pencegahan berulang (corrective) *</label><textarea class="textarea" id="pcC"' + dis + ' placeholder="Sistem/prosedur agar tidak terulang…">' + esc(p.Korektif || '') + '</textarea></div>' +
@@ -1165,7 +1204,7 @@ function paintPicaList() {
   if (!ts.length) { $('#pList').innerHTML = emptyBox('task_alt', 'Tidak ada item', isR('AUDITEE') && !ts.length ? hintAuditee() : 'Belum ada temuan pada kategori ini.'); return; }
   $('#pList').innerHTML = ts.map(t => {
     const rows = S.d.pica.filter(p => p.TemuanID === t.ID), over = t.Tenggat && daysTo(t.Tenggat) < 0 && t.Status !== 'Closed';
-    return '<div class="card pica-card ' + (t.Status === 'Closed' ? 'cl' : over ? 'over' : t.Status === 'Review' ? 'rev' : '') + '"><div class="flex between wrap"><div class="flex wrap"><span class="chip ' + KAT[t.Kategori] + '">' + t.Kategori.toUpperCase() + '</span><b>' + esc(t.Nomor) + '</b>' + temuanStatusChip(t) + '</div><button class="btn sm ghost" data-id="' + esc(t.ID) + '" onclick="openTemuan(this.dataset.id)"><span class="ms sm">open_in_new</span>Detail</button></div>' +
+    return '<div class="card pica-card ' + (t.Status === 'Closed' ? 'cl' : over ? 'over' : t.Status === 'Review' ? 'rev' : '') + '"><div class="flex between wrap"><div class="flex wrap"><span class="chip ' + KAT[t.Kategori] + '">' + t.Kategori.toUpperCase() + '</span><b>' + esc(ncKode(t)) + '</b>' + temuanStatusChip(t) + '</div><button class="btn sm ghost" data-id="' + esc(t.ID) + '" onclick="openTemuan(this.dataset.id)"><span class="ms sm">open_in_new</span>Detail</button></div>' +
       '<h3 class="mt8" style="margin-top:8px">' + esc(String(t.Uraian).slice(0, 140)) + '</h3><div class="muted sm">Elemen ' + esc(rootOf(t.Kode)) + ' · ' + esc(t.Kode) + ' ' + esc(kriNama(t.Kode)) + ' · ' + esc(t.Lokasi || '-') + '</div><div class="grid g2 mt8" style="margin-top:8px;background:var(--soft);padding:10px;border-radius:8px"><div><div class="muted sm">PIC / Departemen</div><b>' + (t.PICDitunjuk ? esc(t.PICDitunjuk) + ' · ' : '') + esc(t.Departemen || '-') + '</b></div><div><div class="muted sm">Tenggat</div><b style="color:' + (over ? 'var(--crit)' : 'inherit') + '">' + fmtD(t.Tenggat) + '</b></div></div>' +
       '<div class="rowlist mt8" style="margin-top:8px">' + (rows.length ? rows.map(p => picaRowHtml(p, t)).join('') : '<div class="muted sm">Belum ada rencana tindak lanjut.</div>') + '</div><div class="flex wrap mt8" style="margin-top:8px">' + picaAddBtn(t) + '</div></div>';
   }).join('');

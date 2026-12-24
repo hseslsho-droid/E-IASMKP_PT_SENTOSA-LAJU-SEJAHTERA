@@ -367,3 +367,50 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
 .ttd-card{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:var(--soft)}
 .ttd-c{width:100%;height:160px;border:1.5px dashed var(--line-2);border-radius:10px;background:#fff;touch-action:none;display:block;cursor:crosshair}
 .ttd-img{height:34px;width:auto;max-width:120px;background:#fff;border:1px solid var(--line);border-radius:6px;vertical-align:middle;padding:1px 4px}
+
+/* =====================================================================
+   Warna teal laut (bawaan) + bilah fitur bawah (v2.5.14)
+   Maroon tetap tersedia lewat Menu → Tampilan → Warna.
+   ===================================================================== */
+:root[data-accent="teal"]{--primary:#0E4558;--navy:#14546B;--blue:#1B6F84;--blue-2:#238397;--ink:#0B3A4A;--bg:#EDF3F5;--soft:#F2F7F8;--soft-2:#E3EDF0;--line:#D5E2E6;--line-2:#BCCFD5;--info-bg:#D8ECEF;--info:#0F5266;--on-dark:#D2E8ED;--focus:#1B6F84}
+:root[data-accent="teal"][data-theme="dark"]{--bg:#0C171B;--card:#122229;--soft:#18303A;--soft-2:#1E3B46;--line:#254653;--line-2:#335A69;--text:#E6F1F4;--muted:#9FB8C0;--blue:#4FB5C9;--blue-2:#74C8D8;--primary:#08242D;--info-bg:#163C48;--info:#BFE6EE;--ink:#082A35}
+[data-accent="teal"] .sidebar{background:linear-gradient(180deg,#14546B 0%,#185C72 100%);color:#fff;border-right:0}
+[data-accent="teal"] .sb-head,[data-accent="teal"] .sb-brand b{background:transparent;color:#fff}
+[data-accent="teal"] .sb-brand small{color:#B9DCE4}
+[data-accent="teal"] .sb-search{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25)}
+[data-accent="teal"] .sb-search input{color:#fff}[data-accent="teal"] .sb-search input::placeholder{color:rgba(255,255,255,.62)}[data-accent="teal"] .sb-search .ms{color:#CFE6EB}
+[data-accent="teal"] .nav a{color:#DCEFF3}[data-accent="teal"] .nav a .ms{color:#B9DCE4}
+[data-accent="teal"] .nav a:hover{background:rgba(255,255,255,.11);color:#fff}
+[data-accent="teal"] .nav a.active{background:#2A8A9B;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18)}[data-accent="teal"] .nav a.active .ms{color:#fff}
+[data-accent="teal"] .sb-user{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18)}
+[data-accent="teal"] .sb-user b{color:#fff}[data-accent="teal"] .sb-user small{color:#B9DCE4}
+[data-accent="teal"] .sb-user button{color:#DCEFF3}[data-accent="teal"] .sb-user button:hover{background:rgba(255,255,255,.14);color:#fff}
+[data-accent="teal"] .avatar{background:#2A8A9B}
+[data-accent="teal"] .topbar{background:linear-gradient(90deg,#14546B,#1B6F84)}
+[data-accent="teal"] .tb-user .avatar{background:#fff;color:#14546B}
+[data-accent="teal"] .app-foot{background:#14546B}
+[data-accent="teal"][data-theme="dark"] .topbar,[data-accent="teal"][data-theme="dark"] .app-foot{background:#0F3C4B}
+[data-accent="teal"] #page-dashboard .card.kpi{box-shadow:0 4px 12px rgba(20,84,107,.28)}
+[data-accent="teal"][data-theme="dark"] #page-dashboard .card.kpi{background:#14546B}
+[data-accent="teal"] .dk-btn.on{animation-name:dkPulseT}
+@keyframes dkPulseT{0%{box-shadow:0 0 0 0 rgba(27,111,132,.5)}70%{box-shadow:0 0 0 9px rgba(27,111,132,0)}100%{box-shadow:0 0 0 0 rgba(27,111,132,0)}}
+[data-accent="teal"] #view-login{background:url(../bg-login.jpg) center/cover no-repeat,radial-gradient(1100px 600px at 12% 8%,rgba(27,111,132,.28),transparent 60%),radial-gradient(900px 560px at 92% 94%,rgba(14,69,88,.26),transparent 60%),linear-gradient(135deg,#DCEAEE,#BFD6DC)}
+[data-accent="teal"] .lg-hr{border-top-color:#0E4558}
+[data-accent="teal"] .lg-welcome{color:#1B6F84}
+/* ---- Bilah fitur: melayang di tengah bawah (desktop), melebar di HP ---- */
+.fbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:none;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:8px 10px;box-shadow:0 14px 36px rgba(10,40,52,.24)}
+html.fbar-on .fbar{display:flex}
+.fbar button{border:0;background:transparent;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:76px;padding:4px 10px;border-radius:16px;color:var(--muted);font:600 11px var(--f-body);cursor:pointer}
+.fbar .ic{display:inline-flex;align-items:center;justify-content:center;width:52px;height:32px;border-radius:16px;transition:background .15s,color .15s}
+.fbar .ic .ms{font-size:22px}
+.fbar button:hover .ic{background:var(--soft-2)}
+.fbar button.on{color:var(--blue)}.fbar button.on .ic{background:var(--info-bg);color:var(--blue)}
+html.fbar-on .app-foot{padding-bottom:92px}
+html.fbar-on .toasts{bottom:100px}
+@media(max-width:700px){.fbar{left:8px;right:8px;bottom:8px;transform:none;justify-content:space-around;border-radius:20px;padding:6px}.fbar button{min-width:0;flex:1;padding:2px 2px}.fbar .ic{width:46px}}
+@media print{.fbar{display:none!important}}
+/* ---- Menu (lembar semua halaman + tampilan) ---- */
+.menu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.menu-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:600 12px var(--f-body);text-align:center;cursor:pointer}
+.menu-tile .ms{font-size:26px;color:var(--blue)}
+.menu-tile:hover{background:var(--info-bg);border-color:var(--blue)}

@@ -167,7 +167,7 @@ async function rkBuild(a, o) {
     if (!d.km.length) { const s = slide('Temuan Kritikal & Mayor', 'Tidak ada temuan pada kategori ini'); rect(s, 0.6, 1.65, 12.13, 3.0, C.TINT, { round: true }); txt(s, 'Tidak ada temuan Kritikal maupun Mayor pada audit ini.', 0.6, 1.65, 12.13, 3.0, { fontSize: 20, bold: true, color: '166534', align: 'center', valign: 'middle' }); }
     for (let i = 0; i < d.km.length; i += RK.KM) {
       const s = slide('Temuan Kritikal & Mayor', 'Bagian ' + (i / RK.KM + 1) + ' dari ' + n + ' · dikelompokkan per sub-elemen');
-      d.km.slice(i, i + RK.KM).forEach((g, j) => { const y = 1.6 + j * 2.7; rect(s, 0.6, y, 12.13, 2.5, C.TINT, { round: true }); chipK(s, g.kat, 0.85, y + 0.2); txt(s, 'HP ' + g.sub, 2.25, y + 0.17, 1.8, 0.4, { fontSize: 18, bold: true, color: C.DEEP, valign: 'middle' }); txt(s, rkCut(rkSubNama(g.sub), 78), 4.0, y + 0.17, 8.5, 0.4, { fontSize: 14, color: C.GRAY, valign: 'middle' });
+      d.km.slice(i, i + RK.KM).forEach((g, j) => { const y = 1.6 + j * 2.7; rect(s, 0.6, y, 12.13, 2.5, C.TINT, { round: true }); chipK(s, g.kat, 0.85, y + 0.2); txt(s, ncKode(g.items[0]), 2.25, y + 0.17, 1.8, 0.4, { fontSize: 18, bold: true, color: C.DEEP, valign: 'middle' }); txt(s, rkCut(rkSubNama(g.sub), 78), 4.0, y + 0.17, 8.5, 0.4, { fontSize: 14, color: C.GRAY, valign: 'middle' });
         const items = g.items.slice(0, 3).map((t, k) => ({ text: rkCut(t.Uraian, 175) + (t.Lokasi ? ' (' + rkCut(nLok(t.Lokasi), 28) + ')' : ''), options: { bullet: true, breakLine: k < Math.min(3, g.items.length) - 1 || g.items.length > 3, fontFace: F, fontSize: 14, color: C.TXT, paraSpaceAfter: 4 } }));
         if (g.items.length > 3) items.push({ text: '+' + (g.items.length - 3) + ' temuan lain pada sub-elemen ini', options: { fontFace: F, fontSize: 12, color: C.GRAY, italic: true } });
         s.addText(items, { x: 0.85, y: y + 0.72, w: 11.6, h: 1.65, margin: 0, valign: 'top', isTextBox: true }); });
@@ -180,7 +180,7 @@ async function rkBuild(a, o) {
       const hd = (t, al) => ({ text: t, options: { bold: true, color: C.WHITE, fill: { color: C.MAR }, align: al || 'left', valign: 'middle', fontFace: F, fontSize: 13 } });
       const rows = [[hd('Nomor'), hd('Sub-elemen'), hd('Uraian temuan'), hd('Lokasi / dept.')]];
       mg.slice(i, i + RK.MIN).forEach(g => { const t0 = g.items[0], cell = (t, op) => ({ text: t, options: Object.assign({ fontFace: F, fontSize: 12, valign: 'middle', color: C.TXT }, op || {}) });
-        rows.push([cell('HP ' + g.sub, { bold: true, color: C.DEEP }), cell(rkCut(rkSubNama(g.sub), 50)), cell(rkCut(t0.Uraian, 150) + (g.items.length > 1 ? '  (+' + (g.items.length - 1) + ' temuan lain)' : '')), cell(rkCut(nLok(t0.Lokasi) || t0.Departemen || '-', 28))]); });
+        rows.push([cell(ncKode(g.items[0]), { bold: true, color: C.DEEP }), cell(rkCut(rkSubNama(g.sub), 50)), cell(rkCut(t0.Uraian, 150) + (g.items.length > 1 ? '  (+' + (g.items.length - 1) + ' temuan lain)' : '')), cell(rkCut(nLok(t0.Lokasi) || t0.Departemen || '-', 28))]); });
       s.addTable(rows, { x: 0.6, y: 1.65, w: 12.13, colW: [1.3, 3.3, 5.8, 1.73], rowH: [0.5].concat(mg.slice(i, i + RK.MIN).map(() => 0.9)), border: { type: 'solid', pt: 0.75, color: C.LINE }, fontFace: F });
     }
   }
@@ -205,7 +205,7 @@ async function rkBuild(a, o) {
     txt(s, 'Tenggat terdekat', 7.15, 1.85, 5.3, 0.4, { fontSize: 18, bold: true, color: C.DEEP });
     const near = S.d.temuan.filter(t => t.AuditID === a.ID && t.Kategori && t.Kategori !== 'OFI' && t.Status !== 'Closed' && t.Tenggat).sort((x, y) => String(x.Tenggat).localeCompare(String(y.Tenggat))).slice(0, 5);
     near.forEach((t, i) => { const y = 2.45 + i * 0.82, dd = daysTo(t.Tenggat), rel = dd < 0 ? 'terlambat ' + (-dd) + ' hari' : dd === 0 ? 'hari ini' : dd + ' hari lagi', bad = dd < 0;
-      txt(s, 'HP ' + subOf(t.Kode) + ' · ' + t.Kategori, 7.15, y, 3.2, 0.3, { fontSize: 14, bold: true }); txt(s, rkCut(t.Departemen || '-', 34), 7.15, y + 0.3, 3.2, 0.3, { fontSize: 11, color: C.GRAY });
+      txt(s, ncKode(t) + ' · ' + t.Kategori, 7.15, y, 3.2, 0.3, { fontSize: 14, bold: true }); txt(s, rkCut(t.Departemen || '-', 34), 7.15, y + 0.3, 3.2, 0.3, { fontSize: 11, color: C.GRAY });
       txt(s, fmtD(t.Tenggat), 10.2, y, 2.3, 0.3, { fontSize: 14, bold: true, align: 'right' }); txt(s, rel, 10.2, y + 0.3, 2.3, 0.3, { fontSize: 12, bold: bad, color: bad ? '991B1B' : C.GRAY, align: 'right' }); });
     if (!near.length) txt(s, 'Belum ada tenggat perbaikan yang ditetapkan.', 7.15, 2.45, 5.3, 0.4, { fontSize: 13, color: C.GRAY });
   }
